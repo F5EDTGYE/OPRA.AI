@@ -1,0 +1,6 @@
+@import "tailwindcss";
+body{background:#08080b;color:#d9dbe3;font-family:Sora,system-ui,sans-serif}
+.btn{background:#7c5cff;color:#fff;border-radius:6px;padding:.7rem 1.1rem;font-weight:600;display:inline-block}
+.btn:disabled{opacity:.5}
+.field{width:100%;background:#15161c;border:1px solid #30323d;border-radius:6px;padding:.7rem}
+:focus-visible{outline:2px solid #5b8cff;outline-offset:2px}
