@@ -36,4 +36,4 @@ jobs:
           git checkout -b main
           git add .
           git commit -m "Deploy OPRA AI"
-          git push --force https://Rahim946:${HF_TOKEN}@huggingface.co/spaces/Rahim946/OPRA-AI main
+          git push --force https://opracloud:${HF_TOKEN}@huggingface.co/spaces/opracloud/OPRA-AI main
