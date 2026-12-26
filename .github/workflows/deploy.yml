@@ -31,6 +31,7 @@ jobs:
           git config --global user.email "action@github.com"
           git config --global user.name "GitHub Action"
           cd out
+          printf -- "---\ntitle: OPRA AI\nsdk: static\npinned: false\n---\n" > README.md
           git init
           git checkout -b main
           git add .
