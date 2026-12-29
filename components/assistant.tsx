@@ -1,4 +1,4 @@
-  "use client";
+"use client";
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { agents } from "@/lib/agents/core";
@@ -55,7 +55,6 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
     document.addEventListener("mousedown", onDocClick);
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
-
   const load = useCallback(async () => {
     const db = supabase!;
     const [r, a, c, p, o] = await Promise.all([
@@ -212,7 +211,10 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
               <div className="flex items-center gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-violet-500 shrink-0" />
                 <span className="text-sm font-medium text-white truncate">{current.name}</span>
-                <span className="text-[10px] tracking-wider font-mono px-1.5 py-0.5 rounded bg-zinc-900 text-violet-400 border border-zinc-800">
+                <span
+                  style={{ fontFamily: "'JetBrains Mono', monospace" }}
+                  className="text-[9px] font-semibold tracking-[0.2em] uppercase px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-300 border border-violet-500/25 shadow-[0_0_10px_rgba(139,92,246,0.12)]"
+                >
                   {info.tag}
                 </span>
               </div>
@@ -243,9 +245,14 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-medium truncate">{opt.name}</span>
-                        <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
-                          active ? "bg-violet-500/20 text-violet-300 border-violet-500/30" : "bg-zinc-900 text-zinc-500 border-zinc-800"
-                        }`}>
+                        <span
+                          style={{ fontFamily: "'JetBrains Mono', monospace" }}
+                          className={`text-[9px] font-semibold tracking-[0.2em] uppercase px-2 py-0.5 rounded-full border transition-colors ${
+                            active
+                              ? "bg-violet-500/15 text-violet-300 border-violet-500/30"
+                              : "bg-zinc-900/80 text-zinc-400 border-zinc-800/80"
+                          }`}
+                        >
                           {meta.tag}
                         </span>
                       </div>
@@ -258,7 +265,7 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
             </div>
           )}
         </div>
-             <textarea
+        <textarea
           name="message"
           dir="auto"
           value={input}
@@ -391,4 +398,3 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
     </div>
   );
 }
-         
