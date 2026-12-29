@@ -384,14 +384,12 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
       {t.tool}: {t.ok ? "ok" : "failed"}
     </div>
   ))
-)}
-
-
-
-
+      )}
+      </details>
+    </div>
+  </div>
 ))}
-
-
-);
+  );
 }
+
                 
