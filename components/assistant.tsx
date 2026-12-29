@@ -3,6 +3,27 @@ import { FormEvent, KeyboardEvent, useCallback, useEffect, useState } from "reac
 import { supabase } from "@/lib/supabase";
 import { agents } from "@/lib/agents/core";
 
+function formatReply(text: string) {
+  return text.split("\n").map((line, i) => {
+    const cleanLine = line.replace(/^\s*[-*]\s+/, "• ");
+    const parts = cleanLine.split(/(\*\*.*?\*\*)/g);
+    return (
+      <div key={i} className={cleanLine.trim() === "" ? "h-2" : ""}>
+        {parts.map((part, j) => {
+          if (part.startsWith("**") && part.endsWith("**")) {
+            return (
+              <strong key={j} className="font-semibold text-white">
+                {part.slice(2, -2)}
+              </strong>
+            );
+          }
+          return <span key={j}>{part.replace(/\*/g, "")}</span>;
+        })}
+      </div>
+    );
+  });
+}
+
 export default function Assistant({ orgId, onChange }: { orgId: string; onChange: () => void }) {
   const [runs, setRuns] = useState<any[]>([]);
   const [pending, setPending] = useState<any[]>([]);
@@ -94,7 +115,7 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
   }
 
   function copyText(id: string, text: string) {
-    navigator.clipboard.writeText(text);
+    navigator.clipboard.writeText(text.replace(/\*\*/g, ""));
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 1500);
   }
@@ -103,16 +124,32 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
     `${a.kind.replace("_", " ")}: ${Object.entries(a.payload)
       .map(([k, v]) => `${k.replace("_id", "")} ${names[String(v)] ?? v}`)
       .join(", ")}`;
+    return (
+    <div className="space-y-6" style={{ fontFamily: "'Vazirmatn', system-ui, -apple-system, sans-serif" }}>
+      <style>{`
+        @import url('https://googleapis.com');
+        @keyframes msgSlideIn {
+          from { opacity: 0; transform: translateY(10px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes dotWave {
+          0%, 60%, 100% { transform: translateY(0); opacity: 0.35; }
+          30% { transform: translateY(-4px); opacity: 1; }
+        }
+        .animate-msg-in {
+          animation: msgSlideIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .dot-1 { animation: dotWave 1.2s infinite ease-in-out 0s; }
+        .dot-2 { animation: dotWave 1.2s infinite ease-in-out 0.2s; }
+        .dot-3 { animation: dotWave 1.2s infinite ease-in-out 0.4s; }
+      `}</style>
 
-  return (
-    <div className="space-y-5">
-      {/* فرم ارسال هماهنگ با استایل اصلی سایت */}
       <form onSubmit={handleSubmit} className="space-y-3">
         <select
           name="agent"
           value={agent}
           onChange={e => setAgent(e.target.value)}
-          className="field"
+          className="field transition-colors"
           aria-label="Agent"
         >
           <option value="auto">Automatic (OPRA AI Core)</option>
@@ -129,7 +166,7 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
           value={input}
           onChange={e => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          className="field leading-relaxed"
+          className="field leading-relaxed transition-all"
           rows={3}
           maxLength={2000}
           required
@@ -138,68 +175,94 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
         />
 
         <div className="flex items-center justify-between gap-3">
-          <button className="btn" disabled={busy || !input.trim()}>
-            {busy ? "Working…" : "Send"}
+          <button
+            className="btn transition-transform active:scale-95"
+            disabled={busy || !input.trim()}
+          >
+            {busy ? "Thinking…" : "Send"}
           </button>
-          <span className="text-xs text-zinc-500">
-            {busy ? "Checking database..." : "Enter to send"}
-          </span>
+
+          {busy ? (
+            <div className="flex items-center gap-2 text-xs text-violet-400">
+              <span className="flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-violet-400 dot-1" />
+                <span className="w-1.5 h-1.5 rounded-full bg-violet-400 dot-2" />
+                <span className="w-1.5 h-1.5 rounded-full bg-violet-400 dot-3" />
+              </span>
+              <span>Thinking…</span>
+            </div>
+          ) : (
+            <span className="text-xs text-zinc-500">Enter to send</span>
+          )}
         </div>
       </form>
 
-      {/* پیام وضعیت یا خطا */}
       {msg && (
-        <p role="status" dir="auto" className="border-l-2 border-violet-500 pl-3 text-sm text-zinc-200">
+        <p role="status" dir="auto" className="animate-msg-in border-l-2 border-violet-500 pl-3 text-sm text-zinc-200">
           {msg}
         </p>
       )}
 
-      {/* درخواست‌های نیازمند تایید */}
       {pending.map(a => (
-        <div key={a.id} className="border border-violet-500/70 bg-zinc-900/50 rounded-lg p-3.5 space-y-2.5">
+        <div key={a.id} className="animate-msg-in border border-violet-500/70 rounded-lg p-3.5 space-y-2.5">
           <p dir="auto" className="text-sm text-zinc-100 break-words leading-relaxed">
             Needs your approval. {describe(a)}
           </p>
           <div className="flex gap-3">
-            <button className="btn" disabled={busy} onClick={() => decide(a.id, true)}>
+            <button className="btn transition-transform active:scale-95" disabled={busy} onClick={() => decide(a.id, true)}>
               Approve
             </button>
-            <button className="text-sm text-zinc-400 hover:text-white underline" disabled={busy} onClick={() => decide(a.id, false)}>
+            <button className="text-sm text-zinc-400 hover:text-white underline transition-colors" disabled={busy} onClick={() => decide(a.id, false)}>
               Reject
             </button>
           </div>
         </div>
       ))}
 
-      {/* تاریخچه چت تمیز، منظم و هماهنگ */}
-      {runs.length === 0 && (
+      {busy && (
+        <div className="animate-msg-in py-3 flex items-center gap-3 text-sm text-zinc-300">
+          <span className="relative flex h-2.5 w-2.5">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75" />
+            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-violet-500" />
+          </span>
+          <span className="text-violet-300 font-medium">OPRA AI</span>
+          <span className="flex items-center gap-1">
+            <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 dot-1" />
+            <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 dot-2" />
+            <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 dot-3" />
+          </span>
+        </div>
+      )}
+
+      {runs.length === 0 && !busy && (
         <p className="text-sm text-zinc-400">No conversations yet.</p>
       )}
 
-      <div className="space-y-4">
+      <div className="divide-y divide-zinc-800/70">
         {runs.map(r => (
-          <article key={r.id} className="border border-zinc-800 bg-zinc-900/30 rounded-lg p-3.5 space-y-3">
-            {/* پیام کاربر */}
+          <article key={r.id} className="animate-msg-in py-5 first:pt-2 space-y-3">
             <div className="flex justify-end">
               <div
                 dir="auto"
-                className="bg-violet-600/20 border border-violet-500/40 text-white text-sm px-3.5 py-2 rounded-lg max-w-[88%] whitespace-pre-wrap break-words leading-relaxed"
+                className="bg-violet-600/25 text-white text-sm px-4 py-2.5 rounded-2xl rounded-tr-sm max-w-[85%] whitespace-pre-wrap break-words leading-relaxed"
               >
                 {r.input}
               </div>
             </div>
 
-            {/* پاسخ دستیار */}
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs text-zinc-400">
-                <span className="font-medium text-violet-400">
-                  OPRA AI • {r.agent ?? "core"}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-violet-500 animate-pulse" />
+                  <span className="font-medium text-violet-400">
+                    OPRA AI • {r.agent ?? "core"}
+                  </span>
+                </div>
                 {r.status !== "running" && r.output && (
                   <button
                     type="button"
                     onClick={() => copyText(r.id, r.output)}
-                    className="text-zinc-400 hover:text-white transition-colors"
+                    className="text-zinc-500 hover:text-white transition-colors"
                   >
                     {copiedId === r.id ? "Copied ✓" : "Copy"}
                   </button>
@@ -208,19 +271,19 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
 
               <div
                 dir="auto"
-                className={`text-sm whitespace-pre-wrap break-words leading-7 ${
+                className={`text-sm break-words leading-7 ${
                   r.status === "error" ? "text-red-400" : "text-zinc-200"
                 }`}
               >
-                {r.status === "running" ? "No reply recorded." : r.output}
+                {r.status === "running" ? "Thinking…" : formatReply(r.output ?? "")}
               </div>
 
-              <details className="text-xs text-zinc-500 pt-1 border-t border-zinc-800/70">
+              <details className="text-xs text-zinc-500 pt-1">
                 <summary className="cursor-pointer hover:text-zinc-300">
                   {r.status}, {r.tool_calls?.length ?? 0} tool calls
                 </summary>
                 {r.tool_calls?.length > 0 && (
-                  <div className="mt-1.5 space-y-0.5 font-mono text-[11px] text-zinc-400">
+                  <div className="mt-1 space-y-0.5 font-mono text-[11px] text-zinc-400">
                     {r.tool_calls.map((t: any, idx: number) => (
                       <div key={idx}>
                         {t.tool}: {t.ok ? "ok" : "failed"}
@@ -236,4 +299,3 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
     </div>
   );
 }
-
