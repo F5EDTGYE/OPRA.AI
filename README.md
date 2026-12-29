@@ -28,5 +28,5 @@ testing center, demo mode, localization.
 
 ## Roadmap
 2 AI provider adapter and agent runs. 3 workflows and test center. 4 WhatsApp and email.
-5 payments, currencies, languages. 6 voice. 
+5 payments, currencies, languages. 6 voice.   
  
