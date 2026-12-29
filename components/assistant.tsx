@@ -1,4 +1,4 @@
-"use client";
+  "use client";
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { agents } from "@/lib/agents/core";
@@ -12,7 +12,6 @@ const AGENT_INFO: Record<string, { tag: string; desc: string }> = {
   analytics: { tag: "DATA", desc: "Summarize sales and business metrics" },
   workflow: { tag: "FLOW", desc: "Draft step-by-step operational workflows" },
 };
-
 
 function formatReply(text: string) {
   return text.split("\n").map((line, i) => {
@@ -259,8 +258,7 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
             </div>
           )}
         </div>
-
-        <textarea
+             <textarea
           name="message"
           dir="auto"
           value={input}
@@ -371,7 +369,7 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
                   r.status === "error" ? "text-red-400" : "text-zinc-200"
                 }`}
               >
-             {r.status === "running" ? "Thinking…" : formatReply(r.output ?? "")}
+                {r.status === "running" ? "Thinking…" : formatReply(r.output ?? "")}
               </div>
 
               <details className="text-xs text-zinc-500 pt-1">
@@ -379,18 +377,18 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
                   {r.status}, {r.tool_calls?.length ?? 0} tool calls
                 </summary>
                 {r.tool_calls?.length > 0 && (
-  r.tool_calls.map((t: any, idx: number) => (
-    <div key={idx}>
-      {t.tool}: {t.ok ? "ok" : "failed"}
+                  r.tool_calls.map((t: any, idx: number) => (
+                    <div key={idx}>
+                      {t.tool}: {t.ok ? "ok" : "failed"}
+                    </div>
+                  ))
+                )}
+              </details>
+            </div>
+          </article>
+        ))}
+      </div>
     </div>
-  ))
-      )}
-      </details>
-    </article>
-  </div>
-))}
   );
 }
-  
-
-                
+         
