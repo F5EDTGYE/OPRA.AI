@@ -2,8 +2,9 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
+import Assistant from "@/components/assistant";
 
-const tabs = ["Overview", "Customers", "Products", "Orders"] as const;
+const tabs = ["Overview", "Customers", "Products", "Orders", "Assistant"] as const;
 type Row = Record<string, any>;
 const money = (cents: number) => (cents / 100).toFixed(2);
 
@@ -111,8 +112,9 @@ export default function App() {
         <label className="flex gap-2"><input type="checkbox" required />The customer confirmed this order</label>
         {save}
       </form>
-      {list(data.orders, "No orders yet.", o => `${o.customers.name}: ${o.order_items.map((i: Row) => `${i.quantity} × ${i.products.name}`).join(", ")}, total ${money(o.total_cents)}, unpaid`)}
+      {list(data.orders, "No orders yet.", o => `${o.customers.name}: ${o.order_items.map((i: Row) => `${i.quantity} × ${i.products.name}`).join(", ")}, total ${money(o.total_cents)}, ${o.status === "cancelled" ? "cancelled" : "unpaid"}`)}
     </>}
+    {tab === "Assistant" && <Assistant orgId={org.id} onChange={load} />}
     <button className="text-sm text-zinc-400 underline" onClick={async () => { await supabase!.auth.signOut(); location.reload(); }}>Sign out</button>
   </>);
 }
