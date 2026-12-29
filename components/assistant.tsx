@@ -1,14 +1,24 @@
 "use client";
-import { FormEvent, KeyboardEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { agents } from "@/lib/agents/core";
+
+const AGENT_INFO: Record<string, { tag: string; desc: string }> = {
+  auto: { tag: "CORE", desc: "انتخاب خودکار بهترین ایجنت برای درخواست شما" },
+  sales: { tag: "SALES", desc: "پیشنهاد محصول و آماده‌سازی سفارش جدید" },
+  support: { tag: "SUPPORT", desc: "پاسخ‌گویی به سؤالات مشتریان و وضعیت سفارش" },
+  inventory: { tag: "STOCK", desc: "گزارش موجودی انبار و درخواست اصلاح تعداد" },
+  orders: { tag: "ORDERS", desc: "بررسی تاریخچه خریدها، ثبت یا لغو سفارش" },
+  analytics: { tag: "DATA", desc: "تحلیل فروش و خلاصه‌سازی آمار فروشگاه" },
+  workflow: { tag: "FLOW", desc: "طراحی برنامه کاری و مراحل اتوماسیون" },
+};
 
 function formatReply(text: string) {
   return text.split("\n").map((line, i) => {
     const cleanLine = line.replace(/^\s*[-*]\s+/, "• ");
     const parts = cleanLine.split(/(\*\*.*?\*\*)/g);
     return (
-      <div key={i} className={cleanLine.trim() === "" ? "h-2" : ""}>
+      <div key={i} className={cleanLine.trim() === "" ? "h-2.5" : ""}>
         {parts.map((part, j) => {
           if (part.startsWith("**") && part.endsWith("**")) {
             return (
@@ -32,8 +42,19 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
   const [msg, setMsg] = useState("");
   const [input, setInput] = useState("");
   const [agent, setAgent] = useState("auto");
+  const [menuOpen, setMenuOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    function onDocClick(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, []);
   const load = useCallback(async () => {
     const db = supabase!;
     const [r, a, c, p, o] = await Promise.all([
@@ -124,7 +145,14 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
     `${a.kind.replace("_", " ")}: ${Object.entries(a.payload)
       .map(([k, v]) => `${k.replace("_id", "")} ${names[String(v)] ?? v}`)
       .join(", ")}`;
-    return (
+
+  const options = [
+    { id: "auto", name: "Automatic (OPRA AI Core)" },
+    ...Object.entries(agents).map(([id, a]) => ({ id, name: a.name })),
+  ];
+  const current = options.find(x => x.id === agent) ?? options[0];
+  const info = AGENT_INFO[agent] ?? AGENT_INFO.auto;
+  return (
     <div className="space-y-6" style={{ fontFamily: "'Vazirmatn', system-ui, -apple-system, sans-serif" }}>
       <style>{`
         @import url('https://googleapis.com');
@@ -132,12 +160,34 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
           from { opacity: 0; transform: translateY(10px); }
           to { opacity: 1; transform: translateY(0); }
         }
+        @keyframes menuDropIn {
+          from { opacity: 0; transform: translateY(-6px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
         @keyframes dotWave {
           0%, 60%, 100% { transform: translateY(0); opacity: 0.35; }
           30% { transform: translateY(-4px); opacity: 1; }
         }
-        .animate-msg-in {
-          animation: msgSlideIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        @keyframes boxPulseGlow {
+          0%, 100% {
+            box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.35), 0 0 16px rgba(99, 102, 241, 0.14);
+            border-color: rgba(139, 92, 246, 0.65);
+          }
+          50% {
+            box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.45), 0 0 26px rgba(139, 92, 246, 0.32);
+            border-color: rgba(129, 140, 248, 0.95);
+          }
+        }
+        .animate-msg-in { animation: msgSlideIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .animate-menu-in { animation: menuDropIn 0.18s ease-out forwards; }
+        .chat-input-box {
+          transition: all 0.3s ease;
+          border-color: rgba(139, 92, 246, 0.35);
+          box-shadow: 0 0 14px rgba(139, 92, 246, 0.08);
+        }
+        .chat-input-box:focus {
+          outline: none;
+          animation: boxPulseGlow 2.4s infinite ease-in-out;
         }
         .dot-1 { animation: dotWave 1.2s infinite ease-in-out 0s; }
         .dot-2 { animation: dotWave 1.2s infinite ease-in-out 0.2s; }
@@ -145,20 +195,62 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
       `}</style>
 
       <form onSubmit={handleSubmit} className="space-y-3">
-        <select
-          name="agent"
-          value={agent}
-          onChange={e => setAgent(e.target.value)}
-          className="field transition-colors"
-          aria-label="Agent"
-        >
-          <option value="auto">Automatic (OPRA AI Core)</option>
-          {Object.entries(agents).map(([id, a]) => (
-            <option key={id} value={id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
+        <div ref={menuRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setMenuOpen(v => !v)}
+            className="field flex items-center justify-between gap-3 text-left transition-colors hover:border-zinc-700"
+          >
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-violet-500 shrink-0" />
+                <span className="text-sm font-medium text-white truncate">{current.name}</span>
+                <span className="text-[10px] tracking-wider font-mono px-1.5 py-0.5 rounded bg-zinc-900 text-violet-400 border border-zinc-800">
+                  {info.tag}
+                </span>
+              </div>
+              <p dir="auto" className="text-xs text-zinc-400 truncate mt-1">{info.desc}</p>
+            </div>
+            <span className={`text-zinc-500 text-xs transition-transform duration-200 ${menuOpen ? "rotate-180 text-violet-400" : ""}`}>
+              ▼
+            </span>
+          </button>
+
+          {menuOpen && (
+            <div className="animate-menu-in absolute z-30 left-0 right-0 mt-1.5 bg-zinc-950 border border-zinc-800 rounded-xl p-1 shadow-2xl shadow-black divide-y divide-zinc-900">
+              {options.map(opt => {
+                const meta = AGENT_INFO[opt.id] ?? AGENT_INFO.auto;
+                const active = opt.id === agent;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setAgent(opt.id);
+                      setMenuOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg text-left transition-colors ${
+                      active ? "bg-violet-600/15 text-white" : "hover:bg-zinc-900 text-zinc-300"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium truncate">{opt.name}</span>
+                        <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+                          active ? "bg-violet-500/20 text-violet-300 border-violet-500/30" : "bg-zinc-900 text-zinc-500 border-zinc-800"
+                        }`}>
+                          {meta.tag}
+                        </span>
+                      </div>
+                      <p dir="auto" className="text-xs text-zinc-400 truncate mt-0.5">{meta.desc}</p>
+                    </div>
+                    {active && <span className="text-violet-400 text-sm font-bold shrink-0">✓</span>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
 
         <textarea
           name="message"
@@ -166,7 +258,7 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
           value={input}
           onChange={e => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          className="field leading-relaxed transition-all"
+          className="field chat-input-box text-base leading-relaxed"
           rows={3}
           maxLength={2000}
           required
@@ -175,13 +267,9 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
         />
 
         <div className="flex items-center justify-between gap-3">
-          <button
-            className="btn transition-transform active:scale-95"
-            disabled={busy || !input.trim()}
-          >
+          <button className="btn transition-transform active:scale-95" disabled={busy || !input.trim()}>
             {busy ? "Thinking…" : "Send"}
           </button>
-
           {busy ? (
             <div className="flex items-center gap-2 text-xs text-violet-400">
               <span className="flex items-center gap-1">
@@ -198,14 +286,14 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
       </form>
 
       {msg && (
-        <p role="status" dir="auto" className="animate-msg-in border-l-2 border-violet-500 pl-3 text-sm text-zinc-200">
+        <p role="status" dir="auto" className="animate-msg-in border-l-2 border-violet-500 pl-3 text-base text-zinc-200">
           {msg}
         </p>
       )}
 
       {pending.map(a => (
         <div key={a.id} className="animate-msg-in border border-violet-500/70 rounded-lg p-3.5 space-y-2.5">
-          <p dir="auto" className="text-sm text-zinc-100 break-words leading-relaxed">
+          <p dir="auto" className="text-base text-zinc-100 break-words leading-relaxed">
             Needs your approval. {describe(a)}
           </p>
           <div className="flex gap-3">
@@ -220,7 +308,7 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
       ))}
 
       {busy && (
-        <div className="animate-msg-in py-3 flex items-center gap-3 text-sm text-zinc-300">
+        <div className="animate-msg-in py-3 flex items-center gap-3 text-base text-zinc-300">
           <span className="relative flex h-2.5 w-2.5">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75" />
             <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-violet-500" />
@@ -235,7 +323,7 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
       )}
 
       {runs.length === 0 && !busy && (
-        <p className="text-sm text-zinc-400">No conversations yet.</p>
+        <p className="text-base text-zinc-400">No conversations yet.</p>
       )}
 
       <div className="divide-y divide-zinc-800/70">
@@ -244,7 +332,7 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
             <div className="flex justify-end">
               <div
                 dir="auto"
-                className="bg-violet-600/25 text-white text-sm px-4 py-2.5 rounded-2xl rounded-tr-sm max-w-[85%] whitespace-pre-wrap break-words leading-relaxed"
+                className="bg-violet-600/25 text-white text-base px-4 py-2.5 rounded-2xl rounded-tr-sm max-w-[85%] whitespace-pre-wrap break-words leading-relaxed"
               >
                 {r.input}
               </div>
@@ -271,7 +359,7 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
 
               <div
                 dir="auto"
-                className={`text-sm break-words leading-7 ${
+                className={`text-base break-words leading-8 ${
                   r.status === "error" ? "text-red-400" : "text-zinc-200"
                 }`}
               >
