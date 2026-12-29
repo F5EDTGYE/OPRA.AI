@@ -55,6 +55,7 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
     document.addEventListener("mousedown", onDocClick);
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
+
   const load = useCallback(async () => {
     const db = supabase!;
     const [r, a, c, p, o] = await Promise.all([
@@ -265,6 +266,7 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
             </div>
           )}
         </div>
+
         <textarea
           name="message"
           dir="auto"
@@ -279,10 +281,7 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
           placeholder="Which products are running low?"
         />
 
-        <div className="flex items-center justify-between gap-3">
-          <button className="btn transition-transform active:scale-95" disabled={busy || !input.trim()}>
-            {busy ? "Thinking…" : "Send"}
-          </button>
+        <div className="flex items-center justify-end gap-3">
           {busy ? (
             <div className="flex items-center gap-2 text-xs text-violet-400">
               <span className="flex items-center gap-1">
@@ -398,3 +397,5 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
     </div>
   );
 }
+
+
