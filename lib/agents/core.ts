@@ -17,7 +17,7 @@ const propose = (kind: string) => async (c: Ctx, payload: any) => {
 };
 
 export const tools: Record<string, Tool> = {
-  list_customers: { description: "Latest 50 customers", fields: {}, run: read("customers", "id,name") },
+  list_customers: { description: "Latest 50 customers", fields: {}, run: read("customers", "*") },
   list_products: { description: "Latest 50 products; price_cents and stock", fields: {}, run: read("products", "id,name,price_cents,stock") },
   list_orders: { description: "Latest 50 orders", fields: {}, run: read("orders", "id,status,total_cents,created_at,customers(name)") },
   propose_order: { description: "Request a new order", fields: { customer_id: "uuid", product_id: "uuid", quantity: "int" }, run: propose("place_order") },
