@@ -4,14 +4,15 @@ import { supabase } from "@/lib/supabase";
 import { agents } from "@/lib/agents/core";
 
 const AGENT_INFO: Record<string, { tag: string; desc: string }> = {
-  auto: { tag: "CORE", desc: "انتخاب خودکار بهترین ایجنت برای درخواست شما" },
-  sales: { tag: "SALES", desc: "پیشنهاد محصول و آماده‌سازی سفارش جدید" },
-  support: { tag: "SUPPORT", desc: "پاسخ‌گویی به سؤالات مشتریان و وضعیت سفارش" },
-  inventory: { tag: "STOCK", desc: "گزارش موجودی انبار و درخواست اصلاح تعداد" },
-  orders: { tag: "ORDERS", desc: "بررسی تاریخچه خریدها، ثبت یا لغو سفارش" },
-  analytics: { tag: "DATA", desc: "تحلیل فروش و خلاصه‌سازی آمار فروشگاه" },
-  workflow: { tag: "FLOW", desc: "طراحی برنامه کاری و مراحل اتوماسیون" },
+  auto: { tag: "CORE", desc: "Automatically routes to the best agent" },
+  sales: { tag: "SALES", desc: "Recommend products and prepare new orders" },
+  support: { tag: "SUPPORT", desc: "Answer customer questions and order status" },
+  inventory: { tag: "STOCK", desc: "Track stock levels and request adjustments" },
+  orders: { tag: "ORDERS", desc: "Manage order history, placements, and cancellations" },
+  analytics: { tag: "DATA", desc: "Summarize sales and business metrics" },
+  workflow: { tag: "FLOW", desc: "Draft step-by-step operational workflows" },
 };
+
 
 function formatReply(text: string) {
   return text.split("\n").map((line, i) => {
@@ -182,7 +183,7 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
         .animate-msg-in { animation: msgSlideIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
         .animate-menu-in { animation: menuDropIn 0.18s ease-out forwards; }
         .chat-input-box {
-          font-size: 17px !important;
+          font-size: 19px !important;
           line-height: 1.65 !important;
           transition: all 0.3s ease;
           border-color: rgba(139, 92, 246, 0.35);
