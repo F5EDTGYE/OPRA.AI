@@ -386,10 +386,11 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
   ))
       )}
       </details>
-    </div>
+    </article>
   </div>
 ))}
   );
 }
+  
 
                 
