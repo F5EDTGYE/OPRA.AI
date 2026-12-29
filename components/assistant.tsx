@@ -378,13 +378,14 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
                 <summary className="cursor-pointer hover:text-zinc-300">
                   {r.status}, {r.tool_calls?.length ?? 0} tool calls
                 </summary>
-                {r.tool_calls?.length > 0 && (r.tool_calls.map((t: any, idx: number) => (
-
-{t.tool}: {t.ok ? "ok" : "failed"}
-
-))
-
+                {r.tool_calls?.length > 0 && (
+  r.tool_calls.map((t: any, idx: number) => (
+    <div key={idx}>
+      {t.tool}: {t.ok ? "ok" : "failed"}
+    </div>
+  ))
 )}
+
 
 
 
