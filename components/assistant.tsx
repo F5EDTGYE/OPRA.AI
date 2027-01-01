@@ -1,17 +1,21 @@
 "use client";
-import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
-import { supabase } from "@/lib/supabase";
+
+import { useState, useEffect, useRef, useCallback, type FormEvent, type KeyboardEvent } from "react";
+import { supabase } from "@/lib/supabase/client";
 import { agents } from "@/lib/agents/core";
 
 const AGENT_INFO: Record<string, { tag: string; desc: string }> = {
   auto: { tag: "CORE", desc: "Automatically routes to the best agent" },
-  sales: { tag: "SALES", desc: "Recommend products and prepare new orders" },
-  support: { tag: "SUPPORT", desc: "Answer customer questions and order status" },
-  inventory: { tag: "STOCK", desc: "Track stock levels and request adjustments" },
-  orders: { tag: "ORDERS", desc: "Manage order history, placements, and cancellations" },
-  analytics: { tag: "DATA", desc: "Summarize sales and business metrics" },
-  workflow: { tag: "FLOW", desc: "Draft step-by-step operational workflows" },
+  support: { tag: "SUPPORT", desc: "Customer inquiries, orders, and product details" },
+  sales: { tag: "SALES", desc: "Revenue analytics, trends, and sales reports" },
+  inventory: { tag: "STOCK", desc: "Stock levels, low inventory alerts, and restocking" },
+  ops: { tag: "OPS", desc: "Approvals and step-by-step operational workflows" },
 };
+
+const QUICK_PROMPTS = [
+  { label: "sales today", query: "What were today's sales?" },
+  { label: "low inventory", query: "Which products are running low?" },
+];
 
 function formatReply(text: string) {
   return text.split("\n").map((line, i) => {
@@ -33,7 +37,6 @@ function formatReply(text: string) {
     );
   });
 }
-
 export default function Assistant({ orgId, onChange }: { orgId: string; onChange: () => void }) {
   const [runs, setRuns] = useState<any[]>([]);
   const [pending, setPending] = useState<any[]>([]);
@@ -45,6 +48,7 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
   const [menuOpen, setMenuOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     function onDocClick(e: MouseEvent) {
@@ -55,6 +59,13 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
     document.addEventListener("mousedown", onDocClick);
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+  }, [input]);
 
   const load = useCallback(async () => {
     const db = supabase!;
@@ -85,7 +96,6 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
   useEffect(() => {
     load();
   }, [load]);
-
   async function sendMessage(text: string) {
     const clean = text.trim();
     if (!clean || busy) return;
@@ -154,7 +164,7 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
   const current = options.find(x => x.id === agent) ?? options[0];
   const info = AGENT_INFO[agent] ?? AGENT_INFO.auto;
   return (
-    <div className="space-y-6" style={{ fontFamily: "'Vazirmatn', system-ui, -apple-system, sans-serif" }}>
+    <div className="space-y-5" style={{ fontFamily: "'Vazirmatn', system-ui, -apple-system, sans-serif" }}>
       <style>{`
         @import url('https://googleapis.com');
         @keyframes msgSlideIn {
@@ -169,131 +179,132 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
           0%, 60%, 100% { transform: translateY(0); opacity: 0.35; }
           30% { transform: translateY(-4px); opacity: 1; }
         }
-        @keyframes boxPulseGlow {
-          0%, 100% {
-            box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.35), 0 0 16px rgba(99, 102, 241, 0.14);
-            border-color: rgba(139, 92, 246, 0.65);
-          }
-          50% {
-            box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.45), 0 0 26px rgba(139, 92, 246, 0.32);
-            border-color: rgba(129, 140, 248, 0.95);
-          }
-        }
         .animate-msg-in { animation: msgSlideIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
         .animate-menu-in { animation: menuDropIn 0.18s ease-out forwards; }
-        .chat-input-box {
-          font-size: 19px !important;
-          line-height: 1.65 !important;
-          transition: all 0.3s ease;
-          border-color: rgba(139, 92, 246, 0.35);
-          box-shadow: 0 0 14px rgba(139, 92, 246, 0.08);
+        .pill-capsule {
+          background: rgba(24, 24, 27, 0.72);
+          backdrop-filter: blur(18px);
+          -webkit-backdrop-filter: blur(18px);
+          border: 1px solid rgba(139, 92, 246, 0.28);
+          box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+          transition: all 0.25s ease;
         }
-        .chat-input-box:focus {
-          outline: none;
-          animation: boxPulseGlow 2.4s infinite ease-in-out;
+        .pill-capsule:focus-within {
+          border-color: rgba(139, 92, 246, 0.75);
+          box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.14), 0 12px 36px rgba(0, 0, 0, 0.55);
         }
-        .chat-text {
-          font-size: 17px;
-          line-height: 1.75;
-        }
+        .chat-text { font-size: 16px; line-height: 1.75; }
         .dot-1 { animation: dotWave 1.2s infinite ease-in-out 0s; }
         .dot-2 { animation: dotWave 1.2s infinite ease-in-out 0.2s; }
         .dot-3 { animation: dotWave 1.2s infinite ease-in-out 0.4s; }
       `}</style>
 
-      <form onSubmit={handleSubmit} className="space-y-3">
-        <div ref={menuRef} className="relative">
-          <button
-            type="button"
-            onClick={() => setMenuOpen(v => !v)}
-            className="field flex items-center justify-between gap-3 text-left transition-colors hover:border-zinc-700"
-          >
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-violet-500 shrink-0" />
-                <span className="text-sm font-medium text-white truncate">{current.name}</span>
-                <span
-                  style={{ fontFamily: "'JetBrains Mono', monospace" }}
-                  className="text-[9px] font-semibold tracking-[0.2em] uppercase px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-300 border border-violet-500/25 shadow-[0_0_10px_rgba(139,92,246,0.12)]"
-                >
-                  {info.tag}
-                </span>
-              </div>
-              <p dir="auto" className="text-xs text-zinc-400 truncate mt-1">{info.desc}</p>
+      <div ref={menuRef} className="relative">
+        <button
+          type="button"
+          onClick={() => setMenuOpen(v => !v)}
+          className="field flex items-center justify-between gap-3 text-left transition-colors hover:border-zinc-700"
+        >
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-violet-500 shrink-0" />
+              <span className="text-sm font-medium text-white truncate">{current.name}</span>
+              <span
+                style={{ fontFamily: "'JetBrains Mono', monospace" }}
+                className="text-[9px] font-semibold tracking-[0.2em] uppercase px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-300 border border-violet-500/25"
+              >
+                {info.tag}
+              </span>
             </div>
-            <span className={`text-zinc-500 text-xs transition-transform duration-200 ${menuOpen ? "rotate-180 text-violet-400" : ""}`}>
-              ▼
-            </span>
-          </button>
+            <p dir="auto" className="text-xs text-zinc-400 truncate mt-1">{info.desc}</p>
+          </div>
+          <span className={`text-zinc-500 text-xs transition-transform duration-200 ${menuOpen ? "rotate-180 text-violet-400" : ""}`}>
+            ▼
+          </span>
+        </button>
 
-          {menuOpen && (
-            <div className="animate-menu-in absolute z-30 left-0 right-0 mt-1.5 bg-zinc-950 border border-zinc-800 rounded-xl p-1 shadow-2xl shadow-black divide-y divide-zinc-900">
-              {options.map(opt => {
-                const meta = AGENT_INFO[opt.id] ?? AGENT_INFO.auto;
-                const active = opt.id === agent;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => {
-                      setAgent(opt.id);
-                      setMenuOpen(false);
-                    }}
-                    className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg text-left transition-colors ${
-                      active ? "bg-violet-600/15 text-white" : "hover:bg-zinc-900 text-zinc-300"
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium truncate">{opt.name}</span>
-                        <span
-                          style={{ fontFamily: "'JetBrains Mono', monospace" }}
-                          className={`text-[9px] font-semibold tracking-[0.2em] uppercase px-2 py-0.5 rounded-full border transition-colors ${
-                            active
-                              ? "bg-violet-500/15 text-violet-300 border-violet-500/30"
-                              : "bg-zinc-900/80 text-zinc-400 border-zinc-800/80"
-                          }`}
-                        >
-                          {meta.tag}
-                        </span>
-                      </div>
-                      <p dir="auto" className="text-xs text-zinc-400 truncate mt-0.5">{meta.desc}</p>
+        {menuOpen && (
+          <div className="animate-menu-in absolute z-30 left-0 right-0 mt-1.5 bg-zinc-950 border border-zinc-800 rounded-xl p-1 shadow-2xl shadow-black divide-y divide-zinc-900">
+            {options.map(opt => {
+              const meta = AGENT_INFO[opt.id] ?? AGENT_INFO.auto;
+              const active = opt.id === agent;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setAgent(opt.id);
+                    setMenuOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg text-left transition-colors ${
+                    active ? "bg-violet-600/15 text-white" : "hover:bg-zinc-900 text-zinc-300"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium truncate">{opt.name}</span>
+                      <span
+                        style={{ fontFamily: "'JetBrains Mono', monospace" }}
+                        className={`text-[9px] font-semibold tracking-[0.2em] uppercase px-2 py-0.5 rounded-full border ${
+                          active ? "bg-violet-500/15 text-violet-300 border-violet-500/30" : "bg-zinc-900/80 text-zinc-400 border-zinc-800/80"
+                        }`}
+                      >
+                        {meta.tag}
+                      </span>
                     </div>
-                    {active && <span className="text-violet-400 text-sm font-bold shrink-0">✓</span>}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+                    <p dir="auto" className="text-xs text-zinc-400 truncate mt-0.5">{meta.desc}</p>
+                  </div>
+                  {active && <span className="text-violet-400 text-sm font-bold shrink-0">✓</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+      <form onSubmit={handleSubmit} className="space-y-3">
+        <div className="pill-capsule rounded-[26px] px-3.5 py-2 flex items-center gap-2.5">
+          <span className="text-violet-400 text-base select-none shrink-0">✦</span>
+          <textarea
+            ref={textareaRef}
+            name="message"
+            dir="auto"
+            value={input}
+            onChange={e => setInput(e.target.value)}
+            onKeyDown={handleKeyDown}
+            rows={1}
+            maxLength={2000}
+            required
+            aria-label="Message"
+            placeholder="Ask OPRA AI anything..."
+            className="w-full bg-transparent text-white placeholder-zinc-500 text-[15px] leading-6 resize-none focus:outline-none py-1"
+          />
+          <button
+            type="submit"
+            disabled={busy || !input.trim()}
+            aria-label="Send"
+            className="w-8 h-8 rounded-full bg-violet-600 hover:bg-violet-500 disabled:bg-zinc-800/90 disabled:text-zinc-600 text-white flex items-center justify-center shrink-0 transition-all active:scale-90"
+          >
+            {busy ? (
+              <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+            ) : (
+              <span className="text-sm font-bold leading-none">↑</span>
+            )}
+          </button>
         </div>
 
-        <textarea
-          name="message"
-          dir="auto"
-          value={input}
-          onChange={e => setInput(e.target.value)}
-          onKeyDown={handleKeyDown}
-          className="field chat-input-box"
-          rows={3}
-          maxLength={2000}
-          required
-          aria-label="Message"
-          placeholder="Which products are running low?"
-        />
-
-        <div className="flex items-center justify-end gap-3">
-          {busy ? (
-            <div className="flex items-center gap-2 text-xs text-violet-400">
-              <span className="flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-violet-400 dot-1" />
-                <span className="w-1.5 h-1.5 rounded-full bg-violet-400 dot-2" />
-                <span className="w-1.5 h-1.5 rounded-full bg-violet-400 dot-3" />
-              </span>
-              <span>Thinking…</span>
-            </div>
-          ) : (
-            <span className="text-xs text-zinc-500">Enter to send</span>
-          )}
+        <div className="flex items-center justify-center gap-2 flex-wrap">
+          {QUICK_PROMPTS.map(qp => (
+            <button
+              key={qp.label}
+              type="button"
+              disabled={busy}
+              onClick={() => sendMessage(qp.query)}
+              style={{ fontFamily: "'JetBrains Mono', monospace" }}
+              className="text-[11px] text-zinc-400 hover:text-white bg-zinc-900/60 hover:bg-zinc-800/80 border border-zinc-800/90 hover:border-violet-500/40 px-3 py-1 rounded-full transition-all"
+            >
+              {qp.label}
+            </button>
+          ))}
         </div>
       </form>
 
@@ -320,12 +331,12 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
       ))}
 
       {busy && (
-        <div className="animate-msg-in py-3 flex items-center gap-3 chat-text text-zinc-300">
+        <div className="animate-msg-in py-2 flex items-center gap-3 chat-text text-zinc-300">
           <span className="relative flex h-2.5 w-2.5">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75" />
             <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-violet-500" />
           </span>
-          <span className="text-violet-300 font-medium">OPRA AI</span>
+          <span className="text-violet-300 font-medium text-sm">OPRA AI</span>
           <span className="flex items-center gap-1">
             <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 dot-1" />
             <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 dot-2" />
@@ -335,16 +346,15 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
       )}
 
       {runs.length === 0 && !busy && (
-        <p className="chat-text text-zinc-400">No conversations yet.</p>
+        <p className="text-center text-xs text-zinc-500 py-4">No conversations yet.</p>
       )}
-
-      <div className="divide-y divide-zinc-800/70">
+      <div className="divide-y divide-zinc-800/60">
         {runs.map(r => (
           <article key={r.id} className="animate-msg-in py-5 first:pt-2 space-y-3">
             <div className="flex justify-end">
               <div
                 dir="auto"
-                className="bg-violet-600/25 text-white chat-text px-4 py-2.5 rounded-2xl rounded-tr-sm max-w-[85%] whitespace-pre-wrap break-words"
+                className="bg-violet-600/20 border border-violet-500/20 text-white chat-text px-4 py-2 rounded-2xl rounded-tr-sm max-w-[85%] whitespace-pre-wrap break-words"
               >
                 {r.input}
               </div>
@@ -353,8 +363,8 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs text-zinc-400">
                 <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-violet-500 animate-pulse" />
-                  <span className="font-medium text-violet-400">
+                  <span className="text-violet-400 text-xs">✦</span>
+                  <span className="font-medium text-violet-300">
                     OPRA AI • {r.agent ?? "core"}
                   </span>
                 </div>
@@ -378,18 +388,18 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
                 {r.status === "running" ? "Thinking…" : formatReply(r.output ?? "")}
               </div>
 
-              <details className="text-xs text-zinc-500 pt-1">
-                <summary className="cursor-pointer hover:text-zinc-300">
-                  {r.status}, {r.tool_calls?.length ?? 0} tool calls
-                </summary>
-                {r.tool_calls?.length > 0 && (
-                  r.tool_calls.map((t: any, idx: number) => (
-                    <div key={idx}>
+              {r.tool_calls?.length > 0 && (
+                <details className="text-[11px] text-zinc-500 pt-1">
+                  <summary className="cursor-pointer hover:text-zinc-300">
+                    ✓ {r.tool_calls.length} action{r.tool_calls.length > 1 ? "s" : ""}
+                  </summary>
+                  {r.tool_calls.map((t: any, idx: number) => (
+                    <div key={idx} className="pl-3 pt-1">
                       {t.tool}: {t.ok ? "ok" : "failed"}
                     </div>
-                  ))
-                )}
-              </details>
+                  ))}
+                </details>
+              )}
             </div>
           </article>
         ))}
@@ -397,5 +407,3 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
     </div>
   );
 }
-
-
