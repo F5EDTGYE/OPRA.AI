@@ -220,7 +220,7 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
           -webkit-appearance: none !important;
           -webkit-tap-highlight-color: transparent !important;
         }
-        .chat-text { font-size: 15px; line-height: 1.85; }
+        .chat-text { font-size: 16px; line-height: 1.85; }
         .dot-1 { animation: dotWave 1.2s infinite ease-in-out 0s; }
         .dot-2 { animation: dotWave 1.2s infinite ease-in-out 0.2s; }
         .dot-3 { animation: dotWave 1.2s infinite ease-in-out 0.4s; }
