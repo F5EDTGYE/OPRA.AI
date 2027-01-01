@@ -1,5 +1,5 @@
 "use client";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import Assistant from "@/components/assistant";
@@ -16,6 +16,31 @@ export default function App() {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+
+  const navRef = useRef<HTMLElement>(null);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [pillStyle, setPillStyle] = useState<{ left: number; width: number; opacity: number }>({
+    left: 0,
+    width: 0,
+    opacity: 0,
+  });
+
+  const updatePill = useCallback(() => {
+    const activeBtn = tabRefs.current[tab];
+    if (activeBtn) {
+      setPillStyle({
+        left: activeBtn.offsetLeft,
+        width: activeBtn.offsetWidth,
+        opacity: 1,
+      });
+    }
+  }, [tab]);
+
+  useEffect(() => {
+    updatePill();
+    window.addEventListener("resize", updatePill);
+    return () => window.removeEventListener("resize", updatePill);
+  }, [updatePill, org, loading]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -52,7 +77,22 @@ export default function App() {
 
   const shell = (children: React.ReactNode) => (
     <main className="mx-auto max-w-2xl space-y-5 px-5 py-8">
-      <h1 className="text-xl font-semibold text-white">{org?.name ?? "OPRA AI"}</h1>
+      <style>{`
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      `}</style>
+      <header className="space-y-1.5">
+        <h1 className="text-2xl font-bold tracking-tight text-white">{org?.name ?? "OPRA AI"}</h1>
+        <div className="flex items-center gap-2 text-[11px] font-medium tracking-[0.16em] text-zinc-400 uppercase">
+          <span className="relative flex h-2 w-2">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
+          </span>
+          <span>OPRA OS</span>
+          <span className="text-zinc-600">•</span>
+          <span className="text-zinc-300">LIVE</span>
+        </div>
+      </header>
       {msg && <p role="status" className="border-l-2 border-violet-500 pl-3">{msg}</p>}
       {children}
     </main>
@@ -85,9 +125,43 @@ export default function App() {
   );
 
   return shell(<>
-    <nav className="flex gap-4 overflow-x-auto border-b border-zinc-800">
-      {tabs.map(t => <button key={t} onClick={() => { setTab(t); setMsg(""); }} aria-current={tab === t} className={`pb-2 ${tab === t ? "border-b-2 border-violet-500 text-white" : "text-zinc-400"}`}>{t}</button>)}
-    </nav>
+    <div className="relative rounded-2xl bg-[#16151d]/90 border border-white/[0.07] p-1 shadow-lg shadow-black/40">
+      <nav
+        ref={navRef}
+        className="relative flex items-center justify-between gap-1 overflow-x-auto no-scrollbar"
+      >
+        <div
+          aria-hidden="true"
+          style={{
+            transform: `translateX(${pillStyle.left}px)`,
+            width: `${pillStyle.width}px`,
+            opacity: pillStyle.opacity,
+          }}
+          className="pointer-events-none absolute top-0 bottom-0 left-0 rounded-xl bg-[#252331] border border-white/[0.08] shadow-sm transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+        >
+          <span className="absolute bottom-0 left-2.5 right-2.5 h-[2px] rounded-full bg-violet-500 shadow-[0_0_10px_rgba(139,92,246,0.9)]" />
+        </div>
+
+        {tabs.map(t => {
+          const active = tab === t;
+          return (
+            <button
+              key={t}
+              ref={el => { tabRefs.current[t] = el; }}
+              type="button"
+              onClick={() => { setTab(t); setMsg(""); }}
+              aria-current={active}
+              className={`relative z-10 flex-1 whitespace-nowrap rounded-xl px-3 py-2 text-[13px] font-medium transition-colors duration-200 ${
+                active ? "text-white" : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              {t}
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+
     {tab === "Overview" && <dl className="grid grid-cols-2 gap-5">
       {[["Customers", data.customers.length], ["Products", data.products.length], ["Orders", data.orders.length], ["Low stock (5 or fewer)", data.products.filter(p => p.stock <= 5).length]].map(([k, v]) =>
         <div key={k}><dt className="text-sm text-zinc-400">{k}</dt><dd className="text-3xl font-light text-white">{v}</dd></div>)}
