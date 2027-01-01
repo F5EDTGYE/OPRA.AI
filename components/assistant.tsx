@@ -463,8 +463,8 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
       <div ref={bottomRef} />
 
       <div className="fixed bottom-0 left-0 right-0 z-20 pointer-events-none bg-gradient-to-t from-[#09090b] via-[#09090b]/95 to-transparent pt-6 pb-4">
-        <form onSubmit={handleSubmit} className="pointer-events-auto mx-auto max-w-2xl px-5 space-y-2.5">
-          {showQuickPrompts && (
+               <form onSubmit={handleSubmit} className="pointer-events-auto mx-auto max-w-2xl px-5 space-y-2.5">
+          {runs.length === 0 && !input.trim() && (
             <div className="animate-msg-in flex items-center justify-center gap-2 flex-wrap">
               {QUICK_PROMPTS.map(qp => (
                 <button
@@ -475,30 +475,14 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
                   className="flex items-center gap-2 text-xs text-zinc-300 hover:text-white bg-zinc-900/80 hover:bg-zinc-800/90 backdrop-blur-md border border-white/[0.08] hover:border-violet-500/35 px-3.5 py-1.5 rounded-xl transition-all active:scale-95"
                 >
                   {qp.id === "sales" ? (
-                    <svg
-                      className="w-3.5 h-3.5 text-zinc-400"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
+                    <svg className="w-3.5 h-3.5 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M3 3v16a2 2 0 0 0 2 2h16" />
                       <path d="M18 17V9" />
                       <path d="M13 17V5" />
                       <path d="M8 17v-3" />
                     </svg>
                   ) : (
-                    <svg
-                      className="w-3.5 h-3.5 text-zinc-400"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
+                    <svg className="w-3.5 h-3.5 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" />
                       <path d="M12 22V12" />
                       <path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7" />
@@ -511,56 +495,83 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
             </div>
           )}
 
-          <div className="opra-capsule rounded-full px-3.5 py-1.5 flex items-center gap-2.5">
-            <svg
-              className="w-4 h-4 text-violet-400 shrink-0 ml-1"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-            >
-              <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
-            </svg>
-
-            <textarea
-              ref={textareaRef}
-              name="message"
-              dir="auto"
-              value={input}
-              onChange={e => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              rows={1}
-              maxLength={2000}
-              required
-              aria-label="Message"
-              placeholder="Ask OPRA AI anything..."
-              className="opra-clean-input w-full bg-transparent text-zinc-100 placeholder-zinc-400 text-[16px] leading-6 resize-none py-1"
-            />
-
-            <button
-              type="submit"
-              disabled={busy || !input.trim()}
-              aria-label="Send"
-              className="w-8 h-8 rounded-full bg-violet-600 hover:bg-violet-500 disabled:bg-violet-600/35 disabled:text-white/40 text-white flex items-center justify-center shrink-0 transition-all active:scale-90 shadow-md shadow-violet-600/25"
-            >
-              {busy ? (
-                <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              ) : (
-                <svg
-                  className="w-4 h-4"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+          {input.includes("\n") || input.length > 34 ? (
+            <div className="opra-capsule rounded-[26px] px-4 py-3 flex flex-col gap-2">
+              <textarea
+                ref={textareaRef}
+                name="message"
+                dir="auto"
+                value={input}
+                onChange={e => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                rows={2}
+                maxLength={2000}
+                required
+                aria-label="Message"
+                placeholder="Ask OPRA AI anything..."
+                className="opra-clean-input w-full bg-transparent text-zinc-100 placeholder-zinc-400 text-[16px] leading-6 resize-none"
+              />
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-violet-400 flex items-center">
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
+                  </svg>
+                </span>
+                <button
+                  type="submit"
+                  disabled={busy || !input.trim()}
+                  aria-label="Send"
+                  className="w-8 h-8 rounded-full bg-violet-600 hover:bg-violet-500 disabled:bg-violet-600/35 disabled:text-white/40 text-white flex items-center justify-center shrink-0 transition-all active:scale-90 shadow-md shadow-violet-600/25"
                 >
-                  <path d="m5 12 7-7 7 7" />
-                  <path d="M12 19V5" />
-                </svg>
-              )}
-            </button>
-          </div>
+                  {busy ? (
+                    <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  ) : (
+                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="m5 12 7-7 7 7" />
+                      <path d="M12 19V5" />
+                    </svg>
+                  )}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="opra-capsule rounded-[26px] px-3.5 py-1.5 flex items-center gap-2.5">
+              <svg className="w-4 h-4 text-violet-400 shrink-0 ml-1" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
+              </svg>
+              <textarea
+                ref={textareaRef}
+                name="message"
+                dir="auto"
+                value={input}
+                onChange={e => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                rows={1}
+                maxLength={2000}
+                required
+                aria-label="Message"
+                placeholder="Ask OPRA AI anything..."
+                className="opra-clean-input w-full bg-transparent text-zinc-100 placeholder-zinc-400 text-[16px] leading-6 resize-none py-1"
+              />
+              <button
+                type="submit"
+                disabled={busy || !input.trim()}
+                aria-label="Send"
+                className="w-8 h-8 rounded-full bg-violet-600 hover:bg-violet-500 disabled:bg-violet-600/35 disabled:text-white/40 text-white flex items-center justify-center shrink-0 transition-all active:scale-90 shadow-md shadow-violet-600/25"
+              >
+                {busy ? (
+                  <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                ) : (
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="m5 12 7-7 7 7" />
+                    <path d="M12 19V5" />
+                  </svg>
+                )}
+              </button>
+            </div>
+          )}
         </form>
-      </div>
+       </div>
     </div>
   );
 }
