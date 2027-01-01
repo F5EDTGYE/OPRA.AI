@@ -354,7 +354,7 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
             required
             aria-label="Message"
             placeholder="Ask OPRA AI anything..."
-            className="opra-clean-input w-full bg-transparent text-zinc-100 placeholder-zinc-400 text-[15px] leading-6 resize-none py-1"
+            className="opra-clean-input w-full bg-transparent text-zinc-100 placeholder-zinc-400 text-[16px] leading-6 resize-none py-1"
           />
 
           <button
