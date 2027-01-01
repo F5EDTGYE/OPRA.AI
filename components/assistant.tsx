@@ -37,7 +37,6 @@ function formatReply(text: string) {
     );
   });
 }
-
 export default function Assistant({ orgId, onChange }: { orgId: string; onChange: () => void }) {
   const [runs, setRuns] = useState<any[]>([]);
   const [pending, setPending] = useState<any[]>([]);
@@ -242,7 +241,6 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
           }}
         />
       </div>
-
       <div ref={menuRef} className="relative">
         <button
           type="button"
@@ -332,7 +330,9 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
             })}
           </div>
         )}
-       <form onSubmit={handleSubmit} className="space-y-3.5">
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-3.5">
         <div className="opra-capsule rounded-full px-4 py-2 flex items-center gap-3">
           <svg
             className="w-5 h-5 text-violet-400 shrink-0"
@@ -427,7 +427,6 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
           ))}
         </div>
       </form>
-
       {msg && (
         <p role="status" dir="auto" className="animate-msg-in border-l-2 border-violet-500 pl-3 chat-text text-zinc-200">
           {msg}
