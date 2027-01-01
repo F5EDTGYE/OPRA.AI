@@ -1,7 +1,10 @@
 import type { LLM } from "./core";
 
 export function getLLM(): LLM | null {
-  const { AI_BASE_URL, AI_API_KEY, AI_MODEL } = process.env;
+  const AI_BASE_URL = process.env.AI_BASE_URL || process.env.NEXT_PUBLIC_AI_BASE_URL;
+  const AI_API_KEY = process.env.AI_API_KEY || process.env.NEXT_PUBLIC_AI_API_KEY;
+  const AI_MODEL = process.env.AI_MODEL || process.env.NEXT_PUBLIC_AI_MODEL;
+
   if (!AI_BASE_URL || !AI_API_KEY || !AI_MODEL) return null;
   const deadline = AbortSignal.timeout(25000);
   return async (messages, tools) => {
