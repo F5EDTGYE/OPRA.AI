@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback, type FormEvent, type KeyboardEvent } from "react";
-import { supabase } from "@/lib/supabase/client";
+import { supabase } from "@/lib/supabase";
 import { agents } from "@/lib/agents/core";
 
 const AGENT_INFO: Record<string, { tag: string; desc: string }> = {
