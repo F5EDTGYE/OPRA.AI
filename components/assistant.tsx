@@ -430,17 +430,82 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
               </div>
 
               {r.tool_calls?.length > 0 && (
-                <details className="text-[11px] text-zinc-500 pt-1">
-                  <summary className="cursor-pointer hover:text-zinc-300">
-                    ✓ {r.tool_calls.length} action{r.tool_calls.length > 1 ? "s" : ""}
+                <details className="group pt-1.5">
+                  <summary className="list-none [&::-webkit-details-marker]:hidden inline-flex items-center gap-2 cursor-pointer text-[11px] font-medium text-zinc-400 hover:text-zinc-100 bg-white/[0.025] hover:bg-white/[0.05] border border-white/[0.07] hover:border-violet-500/35 px-3 py-1.5 rounded-xl transition-all select-none">
+                    <svg
+                      className="w-3.5 h-3.5 text-violet-400"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" />
+                    </svg>
+                    <span>
+                      {r.tool_calls.length} action{r.tool_calls.length > 1 ? "s" : ""}
+                    </span>
+                    <svg
+                      className="w-3.5 h-3.5 text-zinc-500 transition-transform duration-200 group-open:rotate-180"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
                   </summary>
-                  {r.tool_calls.map((t: any, idx: number) => (
-                    <div key={idx} className="pl-3 pt-1">
-                      {t.tool}: {t.ok ? "ok" : "failed"}
-                    </div>
-                  ))}
+
+                  <div className="mt-2 rounded-xl bg-[#121217]/90 border border-white/[0.06] divide-y divide-white/[0.04] overflow-hidden max-w-xs">
+                    {r.tool_calls.map((t: any, idx: number) => (
+                      <div key={idx} className="flex items-center justify-between gap-3 px-3 py-2 text-[11px]">
+                        <div className="flex items-center gap-2 min-w-0">
+                          {t.ok ? (
+                            <svg
+                              className="w-3.5 h-3.5 text-emerald-400 shrink-0"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <circle cx="12" cy="12" r="10" />
+                              <path d="m9 12 2 2 4-4" />
+                            </svg>
+                          ) : (
+                            <svg
+                              className="w-3.5 h-3.5 text-red-400 shrink-0"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <circle cx="12" cy="12" r="10" />
+                              <path d="m15 9-6 6" />
+                              <path d="m9 9 6 6" />
+                            </svg>
+                          )}
+                          <span className="font-mono text-zinc-300 truncate">{t.tool}</span>
+                        </div>
+                        <span
+                          className={`text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded ${
+                            t.ok ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-400"
+                          }`}
+                        >
+                          {t.ok ? "done" : "fail"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </details>
               )}
+
             </div>
           </article>
         ))}
