@@ -559,7 +559,7 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
           </article>
         ))}
       </div>
-      {busy && (
+     {busy && runs[runs.length - 1]?.status !== "streaming" && ( 
         <div className="animate-msg-in py-2 flex items-center gap-3 chat-text text-zinc-300">
           <span className="relative flex h-2.5 w-2.5">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75" />
