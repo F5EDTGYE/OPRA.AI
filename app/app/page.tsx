@@ -28,6 +28,14 @@ function money(cents: number, currency = "USD") {
   return `${sym}${formatted}`;
 }
 
+function formatWithCommas(raw: string) {
+  const cleaned = raw.replace(/[^\d.]/g, "");
+  const parts = cleaned.split(".");
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  if (parts.length > 2) return `${parts[0]}.${parts[1]}`;
+  return parts.length === 2 ? `${parts[0]}.${parts[1].slice(0, 2)}` : parts[0];
+}
+
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [org, setOrg] = useState<Row | null>(null);
@@ -36,7 +44,11 @@ export default function App() {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [currency, setCurrency] = useState("USD");
+  const [currOpen, setCurrOpen] = useState(false);
+  const [priceText, setPriceText] = useState("");
 
+  const currRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [pillStyle, setPillStyle] = useState<{ left: number; width: number; opacity: number }>({
@@ -62,6 +74,14 @@ export default function App() {
     window.addEventListener("resize", updatePill);
     return () => window.removeEventListener("resize", updatePill);
   }, [updatePill, org, loading]);
+
+  useEffect(() => {
+    function onOutside(e: MouseEvent) {
+      if (currRef.current && !currRef.current.contains(e.target as Node)) setCurrOpen(false);
+    }
+    document.addEventListener("mousedown", onOutside);
+    return () => document.removeEventListener("mousedown", onOutside);
+  }, []);
 
   useEffect(() => {
     if (!supabase) return;
@@ -109,6 +129,7 @@ export default function App() {
     setBusy(false);
     if (error) return setMsg(error.message);
     form.reset();
+    setPriceText("");
     setMsg("Saved successfully.");
     load();
   }
@@ -121,6 +142,14 @@ export default function App() {
       <style>{`
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .opra-no-ring,
+        .opra-no-ring:focus,
+        .opra-no-ring:focus-visible,
+        .opra-no-ring:active {
+          outline: none !important;
+          box-shadow: none !important;
+          -webkit-tap-highlight-color: transparent !important;
+        }
         .opra-glass {
           background: rgba(20, 20, 26, 0.65);
           backdrop-filter: blur(16px);
@@ -148,7 +177,6 @@ export default function App() {
           background: rgba(12, 12, 16, 0.85);
           border: 1px solid rgba(255, 255, 255, 0.08);
           border-radius: 14px;
-          overflow: hidden;
           transition: border-color 0.2s ease, box-shadow 0.2s ease;
         }
         .opra-price-wrap:focus-within {
@@ -194,7 +222,7 @@ export default function App() {
               await supabase!.auth.signOut();
               location.reload();
             }}
-            className="text-xs text-zinc-500 hover:text-zinc-200 px-3 py-1.5 rounded-xl border border-transparent hover:border-white/[0.07] hover:bg-zinc-900/60 transition-all"
+            className="opra-no-ring text-xs text-zinc-500 hover:text-zinc-200 px-3 py-1.5 rounded-xl border border-transparent hover:border-white/[0.07] hover:bg-zinc-900/60 transition-all"
           >
             Sign out
           </button>
@@ -218,7 +246,7 @@ export default function App() {
   );
 
   const save = (label = "Save") => (
-    <button className="opra-btn w-full sm:w-auto" disabled={busy}>
+    <button className="opra-btn opra-no-ring w-full sm:w-auto" disabled={busy}>
       {busy ? "Saving…" : label}
     </button>
   );
@@ -267,11 +295,11 @@ export default function App() {
         {input("email", "Email", { type: "email", placeholder: "Email" })}
         {input("password", "Password", { type: "password", minLength: 8, placeholder: "Password" })}
         <div className="flex gap-3 pt-2">
-          <button className="opra-btn flex-1" value="in" disabled={busy}>
+          <button className="opra-btn opra-no-ring flex-1" value="in" disabled={busy}>
             Sign in
           </button>
           <button
-            className="flex-1 rounded-[14px] border border-white/[0.08] bg-zinc-900/70 hover:bg-zinc-800/80 text-xs font-medium text-zinc-300 transition-all"
+            className="opra-no-ring flex-1 rounded-[14px] border border-white/[0.08] bg-zinc-900/70 hover:bg-zinc-800/80 text-xs font-medium text-zinc-300 transition-all"
             value="up"
             disabled={busy}
           >
@@ -326,7 +354,7 @@ export default function App() {
                     setMsg("");
                   }}
                   aria-current={active}
-                  className={`relative z-10 flex-1 whitespace-nowrap rounded-xl px-3 py-2 text-[13px] font-medium transition-colors duration-200 ${
+                  className={`opra-no-ring relative z-10 flex-1 whitespace-nowrap rounded-xl px-3 py-2 text-[13px] font-medium transition-colors duration-200 ${
                     active ? "text-white" : "text-zinc-400 hover:text-zinc-200"
                   }`}
                 >
@@ -352,8 +380,7 @@ export default function App() {
             </div>
           ))}
         </dl>
-      )}
-      {tab === "Customers" && (
+       {tab === "Customers" && (
         <div className="space-y-4">
           <form
             className="opra-glass rounded-2xl p-4 space-y-3.5"
@@ -381,45 +408,94 @@ export default function App() {
           <form
             className="opra-glass rounded-2xl p-4 space-y-3.5"
             onSubmit={e =>
-              run(e, f =>
-                supabase!.from("products").insert({
+              run(e, f => {
+                const numericPrice = Number(String(f.price || "0").replace(/,/g, ""));
+                return supabase!.from("products").insert({
                   org_id: org.id,
                   name: f.name,
-                  price_cents: Math.round(Number(f.price) * 100),
+                  price_cents: Math.round(numericPrice * 100),
                   currency: f.currency || "USD",
                   stock: Number(f.stock),
-                })
-              )
+                });
+              })
             }
           >
             {input("name", "Product Name", { placeholder: "Product name" })}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="sm:col-span-2 space-y-1.5">
+              <div ref={currRef} className="relative sm:col-span-2 space-y-1.5">
                 <span className="text-xs font-medium text-zinc-400 block">Price & Currency</span>
+                <input type="hidden" name="currency" value={currency} />
                 <div className="opra-price-wrap">
                   <input
                     name="price"
-                    type="number"
-                    min={0}
-                    step="0.01"
+                    type="text"
+                    inputMode="decimal"
+                    value={priceText}
+                    onChange={e => setPriceText(formatWithCommas(e.target.value))}
                     placeholder="0.00"
                     required
-                    className="w-full bg-transparent px-3.5 py-2.5 text-sm text-zinc-100 outline-none"
+                    className="opra-no-ring w-full bg-transparent px-3.5 py-2.5 text-sm text-zinc-100"
                   />
                   <div className="h-5 w-[1px] bg-white/[0.08]" />
-                  <select
-                    name="currency"
-                    defaultValue="USD"
-                    aria-label="Currency"
-                    className="bg-transparent px-3 py-2.5 text-xs font-semibold text-violet-300 outline-none cursor-pointer"
+                  <button
+                    type="button"
+                    onClick={() => setCurrOpen(v => !v)}
+                    className="opra-no-ring flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold text-violet-300 hover:text-white transition-colors shrink-0"
                   >
-                    {CURRENCIES.map(c => (
-                      <option key={c.code} value={c.code} className="bg-[#14141a] text-zinc-100">
-                        {c.code}
-                      </option>
-                    ))}
-                  </select>
+                    <svg
+                      className="w-3.5 h-3.5 text-violet-400"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <circle cx="8" cy="8" r="6" />
+                      <path d="M18.09 10.37A6 6 0 1 1 10.34 18" />
+                      <path d="M7 6h1v4" />
+                      <path d="m16.71 13.88.7.71-2.82 2.82" />
+                    </svg>
+                    <span>{currency}</span>
+                    <svg
+                      className={`w-3.5 h-3.5 text-zinc-500 transition-transform duration-200 ${currOpen ? "rotate-180 text-violet-400" : ""}`}
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
                 </div>
+
+                {currOpen && (
+                  <div className="absolute right-0 z-40 mt-1.5 w-40 rounded-2xl bg-[#14141a]/95 backdrop-blur-xl border border-white/[0.08] p-1 shadow-2xl shadow-black/80 divide-y divide-white/[0.04]">
+                    {CURRENCIES.map(c => {
+                      const active = currency === c.code;
+                      return (
+                        <button
+                          key={c.code}
+                          type="button"
+                          onClick={() => {
+                            setCurrency(c.code);
+                            setCurrOpen(false);
+                          }}
+                          className={`opra-no-ring w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors ${
+                            active
+                              ? "bg-violet-600/15 text-white font-semibold"
+                              : "text-zinc-300 hover:bg-white/[0.04]"
+                          }`}
+                        >
+                          <span>{c.label}</span>
+                          {active && <span className="text-violet-400 font-bold">✓</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
               {input("stock", "Stock", { type: "number", min: 0, placeholder: "0" })}
             </div>
@@ -514,3 +590,4 @@ export default function App() {
     </>
   );
 }
+     )}
