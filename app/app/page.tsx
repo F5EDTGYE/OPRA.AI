@@ -380,7 +380,8 @@ export default function App() {
             </div>
           ))}
         </dl>
-       {tab === "Customers" && (
+      )}
+      {tab === "Customers" && (
         <div className="space-y-4">
           <form
             className="opra-glass rounded-2xl p-4 space-y-3.5"
@@ -590,4 +591,3 @@ export default function App() {
     </>
   );
 }
-     )}
