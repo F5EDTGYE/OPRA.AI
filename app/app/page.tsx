@@ -232,8 +232,8 @@ export default function App() {
           })
         }
       >
-        {input("email", "Email", { type: "email", placeholder: "you@example.com" })}
-        {input("password", "Password", { type: "password", minLength: 8, placeholder: "••••••••" })}
+        {input("email", "Email", { type: "email", placeholder: "Email" })}
+        {input("password", "Password", { type: "password", minLength: 8, placeholder: "Password" })}
         <div className="flex gap-3 pt-2">
           <button className="opra-btn flex-1" value="in" disabled={busy}>
             Sign in
@@ -254,7 +254,7 @@ export default function App() {
         className="opra-glass rounded-3xl p-6 space-y-4 mt-6"
         onSubmit={e => run(e, f => supabase!.rpc("create_org", { org_name: f.name }))}
       >
-        {input("name", "Business name", { placeholder: "e.g. Exa Market" })}
+        {input("name", "Business name", { placeholder: "Business name" })}
         {save("Launch Workspace")}
       </form>
     );
@@ -330,8 +330,8 @@ export default function App() {
             }
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {input("name", "Customer Name", { placeholder: "Ali Rezaei" })}
-              {input("phone", "Phone (optional)", { required: false, type: "tel", placeholder: "+93..." })}
+              {input("name", "Customer Name", { placeholder: "Name" })}
+              {input("phone", "Phone (optional)", { required: false, type: "tel", placeholder: "Phone number" })}
             </div>
             {save("Add Customer")}
           </form>
@@ -359,10 +359,10 @@ export default function App() {
               )
             }
           >
-            {input("name", "Product Name", { placeholder: "Wireless Headphones" })}
+            {input("name", "Product Name", { placeholder: "Product name" })}
             <div className="grid grid-cols-2 gap-3">
-              {input("price", "Price ($)", { type: "number", min: 0, step: "0.01", placeholder: "49.00" })}
-              {input("stock", "Stock", { type: "number", min: 0, placeholder: "25" })}
+              {input("price", "Price ($)", { type: "number", min: 0, step: "0.01", placeholder: "0.00" })}
+              {input("stock", "Stock", { type: "number", min: 0, placeholder: "0" })}
             </div>
             {save("Add Product")}
           </form>
@@ -411,7 +411,7 @@ export default function App() {
                 <label key={name} className="block space-y-1.5">
                   <span className="text-xs font-medium text-zinc-400">{label}</span>
                   <select name={name} className="opra-input" required>
-                    <option value="">Choose {label.toLowerCase()}…</option>
+                    <option value="">Select {label.toLowerCase()}</option>
                     {rows.map(r => (
                       <option key={r.id} value={r.id}>
                         {r.name}
