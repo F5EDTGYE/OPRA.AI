@@ -5,8 +5,28 @@ import { supabase } from "@/lib/supabase";
 import Assistant from "@/components/assistant";
 
 const tabs = ["Overview", "Customers", "Products", "Orders", "Assistant"] as const;
+const CURRENCIES = [
+  { code: "USD", label: "USD ($)", symbol: "$" },
+  { code: "AFN", label: "AFN (؋)", symbol: "AFN" },
+  { code: "EUR", label: "EUR (€)", symbol: "€" },
+  { code: "GBP", label: "GBP (£)", symbol: "£" },
+] as const;
+
 type Row = Record<string, any>;
-const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+function money(cents: number, currency = "USD") {
+  const val = (cents ?? 0) / 100;
+  const code = (currency || "USD").toUpperCase();
+  if (code === "AFN") {
+    return `${val.toLocaleString("en-US", { maximumFractionDigits: 0 })} AFN`;
+  }
+  const sym = CURRENCIES.find(c => c.code === code)?.symbol ?? "$";
+  const formatted = val.toLocaleString("en-US", {
+    minimumFractionDigits: val % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+  return `${sym}${formatted}`;
+}
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -122,6 +142,19 @@ export default function App() {
           border-color: rgba(139, 92, 246, 0.6);
           box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.12);
         }
+        .opra-price-wrap {
+          display: flex;
+          align-items: center;
+          background: rgba(12, 12, 16, 0.85);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          border-radius: 14px;
+          overflow: hidden;
+          transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .opra-price-wrap:focus-within {
+          border-color: rgba(139, 92, 246, 0.6);
+          box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.12);
+        }
         .opra-btn {
           background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
           color: white;
@@ -177,7 +210,6 @@ export default function App() {
       {children}
     </main>
   );
-
   const input = (name: string, label: string, props: object = {}) => (
     <label className="block space-y-1.5">
       <span className="text-xs font-medium text-zinc-400">{label}</span>
@@ -248,6 +280,7 @@ export default function App() {
         </div>
       </form>
     );
+
   if (!org)
     return shell(
       <form
@@ -320,7 +353,6 @@ export default function App() {
           ))}
         </dl>
       )}
-
       {tab === "Customers" && (
         <div className="space-y-4">
           <form
@@ -354,14 +386,41 @@ export default function App() {
                   org_id: org.id,
                   name: f.name,
                   price_cents: Math.round(Number(f.price) * 100),
+                  currency: f.currency || "USD",
                   stock: Number(f.stock),
                 })
               )
             }
           >
             {input("name", "Product Name", { placeholder: "Product name" })}
-            <div className="grid grid-cols-2 gap-3">
-              {input("price", "Price ($)", { type: "number", min: 0, step: "0.01", placeholder: "0.00" })}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-2 space-y-1.5">
+                <span className="text-xs font-medium text-zinc-400 block">Price & Currency</span>
+                <div className="opra-price-wrap">
+                  <input
+                    name="price"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    placeholder="0.00"
+                    required
+                    className="w-full bg-transparent px-3.5 py-2.5 text-sm text-zinc-100 outline-none"
+                  />
+                  <div className="h-5 w-[1px] bg-white/[0.08]" />
+                  <select
+                    name="currency"
+                    defaultValue="USD"
+                    aria-label="Currency"
+                    className="bg-transparent px-3 py-2.5 text-xs font-semibold text-violet-300 outline-none cursor-pointer"
+                  >
+                    {CURRENCIES.map(c => (
+                      <option key={c.code} value={c.code} className="bg-[#14141a] text-zinc-100">
+                        {c.code}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
               {input("stock", "Stock", { type: "number", min: 0, placeholder: "0" })}
             </div>
             {save("Add Product")}
@@ -370,7 +429,7 @@ export default function App() {
             <div className="flex items-center justify-between gap-2">
               <span className="font-medium text-zinc-100 truncate">{p.name}</span>
               <div className="flex items-center gap-2.5 shrink-0">
-                <span className="text-xs font-medium text-violet-300">{money(p.price_cents)}</span>
+                <span className="text-xs font-medium text-violet-300">{money(p.price_cents, p.currency)}</span>
                 <span
                   className={`text-[11px] px-2 py-0.5 rounded-md border ${
                     p.stock <= 5
@@ -414,7 +473,7 @@ export default function App() {
                     <option value="">Select {label.toLowerCase()}</option>
                     {rows.map(r => (
                       <option key={r.id} value={r.id}>
-                        {r.name}
+                        {r.name} {name === "product" ? `(${money(r.price_cents, r.currency)})` : ""}
                       </option>
                     ))}
                   </select>
@@ -437,7 +496,7 @@ export default function App() {
                 </div>
               </div>
               <div className="text-right shrink-0 space-y-1">
-                <div className="text-xs font-semibold text-white">{money(o.total_cents)}</div>
+                <div className="text-xs font-semibold text-white">{money(o.total_cents, o.currency)}</div>
                 <span
                   className={`inline-block text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-md ${
                     o.status === "cancelled" ? "bg-red-500/10 text-red-400" : "bg-zinc-800 text-zinc-400"
