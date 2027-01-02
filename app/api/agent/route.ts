@@ -89,7 +89,7 @@ export async function POST(req: Request) {
         const chunks = reply.match(/\S+\s*/g) ?? [reply];
         for (const chunk of chunks) {
           send({ type: "delta", text: chunk });
-          await new Promise(r => setTimeout(r, 18));
+          await new Promise(r => setTimeout(r, 4));
         }
 
         await db
