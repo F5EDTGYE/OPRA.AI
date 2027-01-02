@@ -475,7 +475,16 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
                   r.status === "error" ? "text-red-400" : "text-zinc-200"
                 }`}
               >
-                {r.status === "running" ? "Thinking…" : formatReply(r.output ?? "")}
+               {(r.status === "running" || (r.status === "streaming" && !r.output)) ? (
+  <span className="inline-flex items-center gap-1.5 py-2">
+    <span className="w-2 h-2 rounded-full bg-violet-400 dot-1" />
+    <span className="w-2 h-2 rounded-full bg-zinc-400 dot-2" />
+    <span className="w-2 h-2 rounded-full bg-violet-400 dot-3" />
+  </span>
+) : (
+  formatReply(r.output ?? "")
+)}
+ 
               </div>
 
               {r.tool_calls?.length > 0 && (
