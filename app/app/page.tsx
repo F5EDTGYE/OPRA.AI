@@ -6,12 +6,12 @@ import Assistant from "@/components/assistant";
 
 const tabs = ["Overview", "Customers", "Products", "Orders", "Assistant"] as const;
 type Row = Record<string, any>;
-const money = (cents: number) => (cents / 100).toFixed(2);
+const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [org, setOrg] = useState<Row | null>(null);
-  const [tab, setTab] = useState<(typeof tabs)[number]>("Overview");
+  const [tab, setTab] = useState<(typeof tabs)[number]>("Assistant");
   const [data, setData] = useState({ customers: [] as Row[], products: [] as Row[], orders: [] as Row[] });
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,6 +33,7 @@ export default function App() {
         width: activeBtn.offsetWidth,
         opacity: 1,
       });
+      activeBtn.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
     }
   }, [tab]);
 
@@ -44,7 +45,10 @@ export default function App() {
 
   useEffect(() => {
     if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); if (!data.session) setLoading(false); });
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      if (!data.session) setLoading(false);
+    });
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => sub.subscription.unsubscribe();
   }, []);
@@ -55,140 +59,399 @@ export default function App() {
     if (o.error) setMsg(o.error.message);
     setOrg(o.data);
     if (o.data) {
-      const q = (t: string, cols = "*") => supabase!.from(t).select(cols).eq("org_id", o.data.id).order("created_at", { ascending: false });
-      const [c, p, r] = await Promise.all([q("customers"), q("products"), q("orders", "*, customers(name), order_items(quantity, products(name))")]);
+      const q = (t: string, cols = "*") =>
+        supabase!.from(t).select(cols).eq("org_id", o.data.id).order("created_at", { ascending: false });
+      const [c, p, r] = await Promise.all([
+        q("customers"),
+        q("products"),
+        q("orders", "*, customers(name), order_items(quantity, products(name))"),
+      ]);
       const err = c.error || p.error || r.error;
       if (err) setMsg(err.message);
       setData({ customers: (c.data ?? []) as Row[], products: (p.data ?? []) as Row[], orders: (r.data ?? []) as Row[] });
     }
     setLoading(false);
   }, [session?.user.id]);
-  useEffect(() => { load(); }, [load]);
 
-  async function run(e: FormEvent<HTMLFormElement>, action: (f: Record<string, string>) => PromiseLike<{ error: { message: string } | null }>) {
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function run(
+    e: FormEvent<HTMLFormElement>,
+    action: (f: Record<string, string>) => PromiseLike<{ error: { message: string } | null }>
+  ) {
     e.preventDefault();
     const form = e.currentTarget;
-    setBusy(true); setMsg("");
+    setBusy(true);
+    setMsg("");
     const { error } = await action(Object.fromEntries(new FormData(form)) as Record<string, string>);
     setBusy(false);
     if (error) return setMsg(error.message);
-    form.reset(); setMsg("Saved."); load();
+    form.reset();
+    setMsg("Saved successfully.");
+    load();
   }
 
   const shell = (children: React.ReactNode) => (
-    <main className="mx-auto max-w-2xl space-y-5 px-5 py-8">
+    <main
+      className="mx-auto max-w-2xl space-y-5 px-5 pt-6 pb-10 min-h-dvh text-zinc-100"
+      style={{ fontFamily: "'Vazirmatn', system-ui, -apple-system, sans-serif" }}
+    >
       <style>{`
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .opra-glass {
+          background: rgba(20, 20, 26, 0.65);
+          backdrop-filter: blur(16px);
+          -webkit-backdrop-filter: blur(16px);
+          border: 1px solid rgba(255, 255, 255, 0.07);
+        }
+        .opra-input {
+          width: 100%;
+          background: rgba(12, 12, 16, 0.85);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          border-radius: 14px;
+          padding: 10px 14px;
+          font-size: 14px;
+          color: #f4f4f5;
+          outline: none;
+          transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .opra-input:focus {
+          border-color: rgba(139, 92, 246, 0.6);
+          box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.12);
+        }
+        .opra-btn {
+          background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
+          color: white;
+          font-size: 13px;
+          font-weight: 500;
+          padding: 10px 18px;
+          border-radius: 14px;
+          box-shadow: 0 4px 16px rgba(124, 58, 237, 0.28);
+          transition: all 0.2s ease;
+        }
+        .opra-btn:hover:not(:disabled) {
+          background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+          transform: translateY(-1px);
+        }
+        .opra-btn:active:not(:disabled) { transform: scale(0.97); }
+        .opra-btn:disabled { opacity: 0.45; cursor: not-allowed; }
       `}</style>
-      <header className="space-y-1.5">
-        <h1 className="text-2xl font-bold tracking-tight text-white">{org?.name ?? "OPRA AI"}</h1>
-        <div className="flex items-center gap-2 text-[11px] font-medium tracking-[0.16em] text-zinc-400 uppercase">
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
-          </span>
-          <span>OPRA OS</span>
-          <span className="text-zinc-600">•</span>
-          <span className="text-zinc-300">LIVE</span>
+
+      <header className="flex items-center justify-between">
+        <div className="space-y-1">
+          <h1 className="text-xl font-bold tracking-tight text-white">{org?.name ?? "OPRA AI"}</h1>
+          <div className="flex items-center gap-2 text-[10px] font-medium tracking-[0.18em] text-zinc-400 uppercase">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
+            </span>
+            <span>OPRA OS</span>
+            <span className="text-zinc-600">•</span>
+            <span className="text-zinc-300">LIVE</span>
+          </div>
         </div>
+
+        {session && (
+          <button
+            type="button"
+            onClick={async () => {
+              await supabase!.auth.signOut();
+              location.reload();
+            }}
+            className="text-xs text-zinc-500 hover:text-zinc-200 px-3 py-1.5 rounded-xl border border-transparent hover:border-white/[0.07] hover:bg-zinc-900/60 transition-all"
+          >
+            Sign out
+          </button>
+        )}
       </header>
-      {msg && <p role="status" className="border-l-2 border-violet-500 pl-3">{msg}</p>}
+
+      {msg && (
+        <div role="status" className="opra-glass border-l-2 border-l-violet-500 rounded-xl px-4 py-2.5 text-xs text-zinc-200">
+          {msg}
+        </div>
+      )}
+
       {children}
     </main>
   );
+
   const input = (name: string, label: string, props: object = {}) => (
-    <label className="block text-sm">{label}<input name={name} className="field mt-1" required {...props} /></label>
-  );
-  const save = <button className="btn" disabled={busy}>{busy ? "Saving…" : "Save"}</button>;
-  const list = (items: Row[], empty: string, line: (r: Row) => string) =>
-    items.length ? <ul className="divide-y divide-zinc-800">{items.map(r => <li key={r.id} className="py-3">{line(r)}</li>)}</ul> : <p className="text-zinc-400">{empty}</p>;
-
-  if (!supabase) return shell(<p>NOT CONNECTED — CONFIGURATION REQUIRED. Add the two Supabase variables in Vercel, then redeploy.</p>);
-  if (loading) return shell(<p>Loading…</p>);
-  if (!session) return shell(
-    <form className="space-y-3" onSubmit={e => run(e, async f => {
-      const signup = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "up";
-      const creds = { email: f.email, password: f.password };
-      const res = signup ? await supabase!.auth.signUp(creds) : await supabase!.auth.signInWithPassword(creds);
-      return { error: res.error ?? (signup && !res.data.session ? { message: "Check your email to confirm your account, then sign in." } : null) };
-    })}>
-      {input("email", "Email", { type: "email" })}
-      {input("password", "Password", { type: "password", minLength: 8 })}
-      <div className="flex gap-3"><button className="btn" value="in" disabled={busy}>Sign in</button><button className="btn" value="up" disabled={busy}>Create account</button></div>
-    </form>
-  );
-  if (!org) return shell(
-    <form className="space-y-3" onSubmit={e => run(e, f => supabase!.rpc("create_org", { org_name: f.name }))}>
-      {input("name", "Business name")}{save}
-    </form>
+    <label className="block space-y-1.5">
+      <span className="text-xs font-medium text-zinc-400">{label}</span>
+      <input name={name} className="opra-input" required {...props} />
+    </label>
   );
 
-  return shell(<>
-    <div className="relative rounded-2xl bg-[#16151d]/90 border border-white/[0.07] p-1 shadow-lg shadow-black/40">
-      <nav
-        ref={navRef}
-        className="relative flex items-center justify-between gap-1 overflow-x-auto no-scrollbar"
+  const save = (label = "Save") => (
+    <button className="opra-btn w-full sm:w-auto" disabled={busy}>
+      {busy ? "Saving…" : label}
+    </button>
+  );
+
+  const list = (items: Row[], empty: string, renderItem: (r: Row) => React.ReactNode) =>
+    items.length ? (
+      <div className="opra-glass rounded-2xl divide-y divide-white/[0.05] overflow-hidden">
+        {items.map(r => (
+          <div key={r.id} className="px-4 py-3.5 text-sm hover:bg-white/[0.02] transition-colors">
+            {renderItem(r)}
+          </div>
+        ))}
+      </div>
+    ) : (
+      <p className="text-center text-xs text-zinc-500 py-8">{empty}</p>
+    );
+
+  if (!supabase) return shell(<p className="text-sm text-zinc-400">Configuration required in Vercel.</p>);
+  if (loading)
+    return shell(
+      <div className="flex items-center gap-2 text-xs text-zinc-400 py-12 justify-center">
+        <span className="w-2 h-2 rounded-full bg-violet-500 animate-ping" />
+        <span>Initializing OPRA OS…</span>
+      </div>
+    );
+
+  if (!session)
+    return shell(
+      <form
+        className="opra-glass rounded-3xl p-6 space-y-4 mt-6"
+        onSubmit={e =>
+          run(e, async f => {
+            const signup = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "up";
+            const creds = { email: f.email, password: f.password };
+            const res = signup ? await supabase!.auth.signUp(creds) : await supabase!.auth.signInWithPassword(creds);
+            return {
+              error:
+                res.error ??
+                (signup && !res.data.session
+                  ? { message: "Check your email to confirm your account, then sign in." }
+                  : null),
+            };
+          })
+        }
       >
-        <div
-          aria-hidden="true"
-          style={{
-            transform: `translateX(${pillStyle.left}px)`,
-            width: `${pillStyle.width}px`,
-            opacity: pillStyle.opacity,
-          }}
-          className="pointer-events-none absolute top-0 bottom-0 left-0 rounded-xl bg-[#252331] border border-white/[0.08] shadow-sm transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-        >
-          <span className="absolute bottom-0 left-2.5 right-2.5 h-[2px] rounded-full bg-violet-500 shadow-[0_0_10px_rgba(139,92,246,0.9)]" />
+        {input("email", "Email", { type: "email", placeholder: "you@example.com" })}
+        {input("password", "Password", { type: "password", minLength: 8, placeholder: "••••••••" })}
+        <div className="flex gap-3 pt-2">
+          <button className="opra-btn flex-1" value="in" disabled={busy}>
+            Sign in
+          </button>
+          <button
+            className="flex-1 rounded-[14px] border border-white/[0.08] bg-zinc-900/70 hover:bg-zinc-800/80 text-xs font-medium text-zinc-300 transition-all"
+            value="up"
+            disabled={busy}
+          >
+            Create account
+          </button>
         </div>
+      </form>
+    );
+  if (!org)
+    return shell(
+      <form
+        className="opra-glass rounded-3xl p-6 space-y-4 mt-6"
+        onSubmit={e => run(e, f => supabase!.rpc("create_org", { org_name: f.name }))}
+      >
+        {input("name", "Business name", { placeholder: "e.g. Exa Market" })}
+        {save("Launch Workspace")}
+      </form>
+    );
 
-        {tabs.map(t => {
-          const active = tab === t;
-          return (
-            <button
-              key={t}
-              ref={el => { tabRefs.current[t] = el; }}
-              type="button"
-              onClick={() => { setTab(t); setMsg(""); }}
-              aria-current={active}
-              className={`relative z-10 flex-1 whitespace-nowrap rounded-xl px-3 py-2 text-[13px] font-medium transition-colors duration-200 ${
-                active ? "text-white" : "text-zinc-400 hover:text-zinc-200"
-              }`}
+  return shell(
+    <>
+      <div className="sticky top-0 z-30 -mx-5 px-5 pt-2 pb-3 bg-[#09090b]/85 backdrop-blur-xl border-b border-white/[0.04]">
+        <div className="relative rounded-2xl bg-[#16151d]/90 border border-white/[0.07] p-1 shadow-lg shadow-black/40">
+          <nav
+            ref={navRef}
+            className="relative flex items-center justify-between gap-1 overflow-x-auto no-scrollbar"
+          >
+            <div
+              aria-hidden="true"
+              style={{
+                transform: `translateX(${pillStyle.left}px)`,
+                width: `${pillStyle.width}px`,
+                opacity: pillStyle.opacity,
+              }}
+              className="pointer-events-none absolute top-0 bottom-0 left-0 rounded-xl bg-[#252331] border border-white/[0.08] shadow-sm transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
             >
-              {t}
-            </button>
-          );
-        })}
-      </nav>
-    </div>
+              <span className="absolute bottom-0 left-2.5 right-2.5 h-[2px] rounded-full bg-violet-500 shadow-[0_0_10px_rgba(139,92,246,0.9)]" />
+            </div>
 
-    {tab === "Overview" && <dl className="grid grid-cols-2 gap-5">
-      {[["Customers", data.customers.length], ["Products", data.products.length], ["Orders", data.orders.length], ["Low stock (5 or fewer)", data.products.filter(p => p.stock <= 5).length]].map(([k, v]) =>
-        <div key={k}><dt className="text-sm text-zinc-400">{k}</dt><dd className="text-3xl font-light text-white">{v}</dd></div>)}
-    </dl>}
-    {tab === "Customers" && <>
-      <form className="space-y-3" onSubmit={e => run(e, f => supabase!.from("customers").insert({ org_id: org.id, name: f.name, phone: f.phone || null }))}>
-        {input("name", "Name")}{input("phone", "Phone (optional)", { required: false, type: "tel" })}{save}
-      </form>
-      {list(data.customers, "Add your first customer above.", c => `${c.name} ${c.phone ?? ""}`)}
-    </>}
-    {tab === "Products" && <>
-      <form className="space-y-3" onSubmit={e => run(e, f => supabase!.from("products").insert({ org_id: org.id, name: f.name, price_cents: Math.round(Number(f.price) * 100), stock: Number(f.stock) }))}>
-        {input("name", "Product name")}{input("price", "Price", { type: "number", min: 0, step: "0.01" })}{input("stock", "Stock quantity", { type: "number", min: 0 })}{save}
-      </form>
-      {list(data.products, "Add your first product above.", p => `${p.name}: ${money(p.price_cents)}, ${p.stock} in stock`)}
-    </>}
-    {tab === "Orders" && <>
-      <form className="space-y-3" onSubmit={e => run(e, f => supabase!.rpc("place_order", { p_org: org.id, p_customer: f.customer, p_product: f.product, p_qty: Number(f.qty) }))}>
-        {([["customer", "Customer", data.customers], ["product", "Product", data.products]] as const).map(([name, label, rows]) =>
-          <label key={name} className="block text-sm">{label}<select name={name} className="field mt-1" required><option value="">Choose one</option>{rows.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>)}
-        {input("qty", "Quantity", { type: "number", min: 1 })}
-        <label className="flex gap-2"><input type="checkbox" required />The customer confirmed this order</label>
-        {save}
-      </form>
-      {list(data.orders, "No orders yet.", o => `${o.customers.name}: ${o.order_items.map((i: Row) => `${i.quantity} × ${i.products.name}`).join(", ")}, total ${money(o.total_cents)}, ${o.status === "cancelled" ? "cancelled" : "unpaid"}`)}
-    </>}
-    {tab === "Assistant" && <Assistant orgId={org.id} onChange={load} />}
-    <button className="text-sm text-zinc-400 underline" onClick={async () => { await supabase!.auth.signOut(); location.reload(); }}>Sign out</button>
-  </>);
+            {tabs.map(t => {
+              const active = tab === t;
+              return (
+                <button
+                  key={t}
+                  ref={el => {
+                    tabRefs.current[t] = el;
+                  }}
+                  type="button"
+                  onClick={() => {
+                    setTab(t);
+                    setMsg("");
+                  }}
+                  aria-current={active}
+                  className={`relative z-10 flex-1 whitespace-nowrap rounded-xl px-3 py-2 text-[13px] font-medium transition-colors duration-200 ${
+                    active ? "text-white" : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  {t}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+      </div>
+
+      {tab === "Overview" && (
+        <dl className="grid grid-cols-2 gap-3.5">
+          {[
+            ["Customers", data.customers.length],
+            ["Products", data.products.length],
+            ["Orders", data.orders.length],
+            ["Low Stock", data.products.filter(p => p.stock <= 5).length],
+          ].map(([k, v]) => (
+            <div key={k} className="opra-glass rounded-2xl p-4 space-y-1.5">
+              <dt className="text-xs font-medium text-zinc-400">{k}</dt>
+              <dd className="text-3xl font-semibold tracking-tight text-white">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {tab === "Customers" && (
+        <div className="space-y-4">
+          <form
+            className="opra-glass rounded-2xl p-4 space-y-3.5"
+            onSubmit={e =>
+              run(e, f => supabase!.from("customers").insert({ org_id: org.id, name: f.name, phone: f.phone || null }))
+            }
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {input("name", "Customer Name", { placeholder: "Ali Rezaei" })}
+              {input("phone", "Phone (optional)", { required: false, type: "tel", placeholder: "+93..." })}
+            </div>
+            {save("Add Customer")}
+          </form>
+          {list(data.customers, "No customers yet.", c => (
+            <div className="flex items-center justify-between">
+              <span className="font-medium text-zinc-100">{c.name}</span>
+              <span className="text-xs text-zinc-400 font-mono">{c.phone ?? "—"}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === "Products" && (
+        <div className="space-y-4">
+          <form
+            className="opra-glass rounded-2xl p-4 space-y-3.5"
+            onSubmit={e =>
+              run(e, f =>
+                supabase!.from("products").insert({
+                  org_id: org.id,
+                  name: f.name,
+                  price_cents: Math.round(Number(f.price) * 100),
+                  stock: Number(f.stock),
+                })
+              )
+            }
+          >
+            {input("name", "Product Name", { placeholder: "Wireless Headphones" })}
+            <div className="grid grid-cols-2 gap-3">
+              {input("price", "Price ($)", { type: "number", min: 0, step: "0.01", placeholder: "49.00" })}
+              {input("stock", "Stock", { type: "number", min: 0, placeholder: "25" })}
+            </div>
+            {save("Add Product")}
+          </form>
+          {list(data.products, "No products yet.", p => (
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-medium text-zinc-100 truncate">{p.name}</span>
+              <div className="flex items-center gap-2.5 shrink-0">
+                <span className="text-xs font-medium text-violet-300">{money(p.price_cents)}</span>
+                <span
+                  className={`text-[11px] px-2 py-0.5 rounded-md border ${
+                    p.stock <= 5
+                      ? "bg-amber-500/10 text-amber-300 border-amber-500/20"
+                      : "bg-zinc-800/80 text-zinc-400 border-white/[0.06]"
+                  }`}
+                >
+                  {p.stock} left
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === "Orders" && (
+        <div className="space-y-4">
+          <form
+            className="opra-glass rounded-2xl p-4 space-y-3.5"
+            onSubmit={e =>
+              run(e, f =>
+                supabase!.rpc("place_order", {
+                  p_org: org.id,
+                  p_customer: f.customer,
+                  p_product: f.product,
+                  p_qty: Number(f.qty),
+                })
+              )
+            }
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {(
+                [
+                  ["customer", "Customer", data.customers],
+                  ["product", "Product", data.products],
+                ] as const
+              ).map(([name, label, rows]) => (
+                <label key={name} className="block space-y-1.5">
+                  <span className="text-xs font-medium text-zinc-400">{label}</span>
+                  <select name={name} className="opra-input" required>
+                    <option value="">Choose {label.toLowerCase()}…</option>
+                    {rows.map(r => (
+                      <option key={r.id} value={r.id}>
+                        {r.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
+            {input("qty", "Quantity", { type: "number", min: 1, placeholder: "1" })}
+            <label className="flex items-center gap-2.5 text-xs text-zinc-400 cursor-pointer pt-1">
+              <input type="checkbox" required className="accent-violet-600 rounded" />
+              <span>The customer confirmed this order</span>
+            </label>
+            {save("Create Order")}
+          </form>
+          {list(data.orders, "No orders yet.", o => (
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="font-medium text-zinc-100 truncate">{o.customers.name}</div>
+                <div className="text-xs text-zinc-400 truncate mt-0.5">
+                  {o.order_items.map((i: Row) => `${i.quantity}× ${i.products.name}`).join(", ")}
+                </div>
+              </div>
+              <div className="text-right shrink-0 space-y-1">
+                <div className="text-xs font-semibold text-white">{money(o.total_cents)}</div>
+                <span
+                  className={`inline-block text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-md ${
+                    o.status === "cancelled" ? "bg-red-500/10 text-red-400" : "bg-zinc-800 text-zinc-400"
+                  }`}
+                >
+                  {o.status === "cancelled" ? "Cancelled" : "Unpaid"}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === "Assistant" && <Assistant orgId={org.id} onChange={load} />}
+    </>
+  );
 }
