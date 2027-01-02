@@ -115,12 +115,19 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
       bottomRef.current?.scrollIntoView({ behavior: "smooth" });
     }
   }, [runs.length, busy]);
-  async function sendMessage(text: string) {
+    async function sendMessage(text: string) {
     const clean = text.trim();
     if (!clean || busy) return;
     setBusy(true);
     setMsg("");
     setInput("");
+
+    const tempId = `temp-${Date.now()}`;
+    setRuns(prev => [
+      ...prev,
+      { id: tempId, input: clean, output: "", agent: agent === "auto" ? "core" : agent, status: "streaming", tool_calls: [] },
+    ]);
+
     try {
       const { data } = await supabase!.auth.getSession();
       const res = await fetch("/api/agent", {
@@ -131,18 +138,60 @@ export default function Assistant({ orgId, onChange }: { orgId: string; onChange
         },
         body: JSON.stringify({ orgId, agent, message: clean }),
       });
-      const json = await res.json();
-      if (!res.ok) {
-        setMsg(json.error);
+
+      if (!res.ok || !res.body) {
+        const json = await res.json().catch(() => ({}));
+        setMsg(json.error || "Could not reach the assistant.");
+        setRuns(prev => prev.filter(r => r.id !== tempId));
         setInput(clean);
+        setBusy(false);
+        return;
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const events = buffer.split("\n\n");
+        buffer = events.pop() ?? "";
+
+        for (const ev of events) {
+          if (!ev.startsWith("data: ")) continue;
+          const payload = JSON.parse(ev.slice(6));
+
+          if (payload.type === "meta") {
+            setRuns(prev => prev.map(r => (r.id === tempId ? { ...r, agent: payload.agent } : r)));
+          } else if (payload.type === "delta") {
+            setRuns(prev =>
+              prev.map(r => (r.id === tempId ? { ...r, output: (r.output ?? "") + payload.text } : r))
+            );
+            bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+          } else if (payload.type === "done") {
+            setRuns(prev =>
+              prev.map(r =>
+                r.id === tempId ? { ...r, status: "done", agent: payload.agent, tool_calls: payload.tool_calls } : r
+              )
+            );
+          } else if (payload.type === "error") {
+            setMsg(payload.error);
+            setRuns(prev => prev.map(r => (r.id === tempId ? { ...r, status: "error", output: payload.error } : r)));
+          }
+        }
       }
     } catch {
       setMsg("Could not reach the assistant. Check your connection.");
+      setRuns(prev => prev.filter(r => r.id !== tempId));
       setInput(clean);
     }
+
     setBusy(false);
     load();
   }
+
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
